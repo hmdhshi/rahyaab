@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { buildDxf, buildReportHtml, buildTextExport, haversineMeters, isUTMDomainValid, polygonAreaSquareMeters, qualityNotices, shapeLength, toUTM, type GeoPoint } from "../lib/surveying";
+import { isStoredSurvey } from "../lib/survey-storage";
+
+const point = (id: string, latitude: number, longitude: number, name = id): GeoPoint => ({ id, name, latitude, longitude, capturedAt: "2026-12-18T00:00:00.000Z", source: "manual", accuracy: null });
+
+describe("WGS84 / UTM projection", () => {
+  it("places a point on a central meridian at 500,000 m easting and zero northing", () => {
+    const result = toUTM(0, 3);
+    expect(result.zone).toBe(31);
+    expect(result.hemisphere).toBe("N");
+    expect(result.easting).toBeCloseTo(500_000, 5);
+    expect(result.northing).toBeCloseTo(0, 5);
+  });
+
+  it("selects Tehran's UTM zone and emits finite metre coordinates", () => {
+    const result = toUTM(35.6892, 51.389);
+    expect(result.zone).toBe(39);
+    expect(result.band).toBe("S");
+    expect(result.easting).toBeGreaterThan(400_000);
+    expect(result.easting).toBeLessThan(600_000);
+    expect(result.northing).toBeGreaterThan(3_900_000);
+    expect(result.northing).toBeLessThan(4_100_000);
+  });
+
+  it("applies southern false northing and handles Norway/Svalbard zone exceptions", () => {
+    const sydney = toUTM(-33.8688, 151.2093);
+    expect(sydney.hemisphere).toBe("S");
+    expect(sydney.northing).toBeGreaterThan(6_000_000);
+    expect(toUTM(60, 6).zone).toBe(32);
+    expect(toUTM(78, 15).zone).toBe(33);
+  });
+
+  it("rejects latitudes beyond the UTM domain", () => {
+    expect(() => toUTM(85, 20)).toThrow(RangeError);
+    expect(isUTMDomainValid(-80, 180)).toBe(true);
+    expect(isUTMDomainValid(84.01, 20)).toBe(false);
+  });
+});
+
+describe("survey measurements", () => {
+  it("measures one equatorial millidegree of latitude near 111.2 km", () => {
+    expect(haversineMeters({ latitude: 0, longitude: 0 }, { latitude: 1, longitude: 0 })).toBeCloseTo(111_195, -1);
+  });
+
+  it("sums line segments and computes a closed polygon area", () => {
+    const square = [{ latitude: 0, longitude: 0 }, { latitude: 0, longitude: 0.001 }, { latitude: 0.001, longitude: 0.001 }, { latitude: 0.001, longitude: 0 }];
+    expect(shapeLength(square)).toBeGreaterThan(330);
+    expect(shapeLength(square)).toBeLessThan(340);
+    expect(polygonAreaSquareMeters(square)).toBeGreaterThan(12_000);
+    expect(polygonAreaSquareMeters(square)).toBeLessThan(12_500);
+    expect(polygonAreaSquareMeters(square.slice(0, 2))).toBe(0);
+  });
+});
+
+describe("quality notices and exports", () => {
+  it("warns on weak accuracy and near-duplicate positions without modifying coordinates", () => {
+    const saved = point("p1", 35.6892, 51.389, "P-001");
+    const notices = qualityNotices({ latitude: 35.6892, longitude: 51.389, accuracy: 14 }, [saved]);
+    expect(notices.map((notice) => notice.level)).toContain("poor");
+    expect(notices.map((notice) => notice.title)).toContain("نقطهٔ نزدیک به رکورد قبلی");
+    expect(saved.latitude).toBe(35.6892);
+  });
+
+  it("serializes UTM point rows into TXT and closed DXF polygons", () => {
+    const points = [point("a", 0, 3, "A-1"), point("b", 0, 3.001, "B-2"), point("c", 0.001, 3.001, "C-3")];
+    const shapes = [{ id: "s", name: "site", kind: "polygon" as const, pointIds: ["a", "b", "c"] }];
+    const line = { id: "line", name: "baseline", kind: "line" as const, pointIds: ["a", "b"] };
+    const text = buildTextExport(points, [...shapes, line]);
+    expect(text).toContain("easting_m");
+    expect(text).toContain("area_m2");
+    expect(text).toContain("A-1");
+    expect(text).toMatch(/site\tpolygon\t3\t[0-9.]+\t[0-9.]+\t/);
+    expect(text).toMatch(/baseline\tline\t2\t[0-9.]+\t\t/);
+    const dxf = buildDxf(points, shapes);
+    expect(dxf).toContain("LWPOLYLINE");
+    expect(dxf).toContain("m2");
+    expect(dxf).toContain("\n70\n1\n");
+    expect(dxf.endsWith("EOF\n")).toBe(true);
+    const report = buildReportHtml("Survey <one>", points, shapes);
+    expect(report).toContain("Survey &lt;one&gt;");
+    expect(report).toContain("<svg");
+    expect(report).toContain("site");
+  });
+
+  it("handles persisted points outside UTM without aborting exports", () => {
+    const valid = point("ok", 35.6892, 51.389, "valid");
+    const legacy = point("legacy", 85, 20, "legacy-point");
+    const line = { id: "bad-line", name: "incomplete", kind: "line" as const, pointIds: ["ok", "legacy"] };
+    const text = buildTextExport([valid, legacy], [line]);
+    expect(text).toContain("legacy-point\t85.00000000\t20.00000000\t\t\t\t\tOUTSIDE_UTM");
+    expect(text).toContain("incomplete\tline\t2\t\t\tok,legacy\tUNAVAILABLE");
+    expect(buildDxf([valid, legacy], [line])).not.toContain("legacy-point");
+    expect(buildReportHtml("Legacy survey", [valid, legacy], [line])).toContain("خارج از بازهٔ UTM");
+  });
+});
+
+describe("persisted survey validation", () => {
+  it("accepts structurally valid legacy points while rejecting malformed data", () => {
+    const legacy = point("legacy", 85, 20, "legacy-point");
+    expect(isStoredSurvey({ points: [legacy], shapes: [] })).toBe(true);
+    expect(isStoredSurvey({ points: "not-an-array", shapes: [] })).toBe(false);
+    expect(isStoredSurvey({ points: [{ ...legacy, latitude: "85" }], shapes: [] })).toBe(false);
+    expect(isStoredSurvey({ points: [], shapes: [{ id: "x", name: "bad", kind: "area", pointIds: [] }] })).toBe(false);
+  });
+});
