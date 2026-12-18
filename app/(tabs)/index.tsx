@@ -24,14 +24,12 @@ export default function CaptureScreen() {
   const { points, shapes, currentFix, setCurrentFix, addPoint, ready, storageError, ntripStatus } = useSurvey();
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState(false);
-  const [clock, setClock] = useState(0);
   const [message, setMessage] = useState("");
   const [locationPermissionReady, setLocationPermissionReady] = useState(false);
   const subscription = useRef<Location.LocationSubscription | null>(null);
   const { compass, compassError, satellites, satelliteEvent, satelliteState, dop } = useLiveGnss(locationPermissionReady, locationPermissionReady && watching);
 
   useEffect(() => () => subscription.current?.remove(), []);
-  useEffect(() => { const timer = setInterval(() => setClock(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const startAutomaticWatch = useCallback(async () => {
     if (subscription.current) return;
     try {
@@ -135,7 +133,7 @@ export default function CaptureScreen() {
   const notices = currentFix ? qualityNotices({ latitude: currentFix.latitude, longitude: currentFix.longitude, accuracy: currentFix.accuracy }, points) : [];
   const ntripLabel = ntripStatus === "receiving" ? "جریان دریافت می‌شود" : ntripStatus === "connecting" ? "در حال اتصال" : ntripStatus === "error" ? "خطای اتصال" : ntripStatus === "closed" ? "اتصال بسته است" : "اتصال برقرار نیست";
   const captureTime = currentFix && Number.isFinite(Date.parse(currentFix.capturedAt))
-    ? `${new Date(currentFix.capturedAt).toLocaleString("fa-IR")} · ${Math.max(0, Math.floor((clock - Date.parse(currentFix.capturedAt)) / 1000))} ثانیه قبل`
+    ? new Date(currentFix.capturedAt).toLocaleString("fa-IR")
     : "—";
 
   return <Page eyebrow="میز کار میدانی" title="برداشت" subtitle="مختصات روشن، وضعیت واقعی؛ بدون حدس‌زدن RTK.">
@@ -148,17 +146,17 @@ export default function CaptureScreen() {
           <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "800", writingDirection: "rtl" }}>{currentFix ? "موقعیت دریافت شد" : "منتظر دریافت موقعیت"}</Text>
         </View>
       </View>
+      <AppButton label={ntripStatus === "receiving" ? "مدیریت اتصال NTRIP" : "اتصال به NTRIP"} icon="radio-outline" onPress={() => router.push("/(tabs)/receiver")} />
       <View style={{ borderRadius: 15, backgroundColor: "rgba(255,255,255,0.07)", padding: 13, gap: 10 }}>
         {utm ? <>
           <Text style={{ color: "#C9D9D0", fontSize: 11, textAlign: "right", writingDirection: "rtl" }}>UTM · زون {utm.zone}{utm.band} · متر</Text>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
-            <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 10, textAlign: "right" }}>Easting</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: 18, fontWeight: "800", textAlign: "left", writingDirection: "ltr", fontVariant: ["tabular-nums"] }}>{utm.easting.toFixed(3)}</Text></View>
-            <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 10, textAlign: "right" }}>Northing</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: 18, fontWeight: "800", textAlign: "left", writingDirection: "ltr", fontVariant: ["tabular-nums"] }}>{utm.northing.toFixed(3)}</Text></View>
+            <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 10, textAlign: "right" }}>Easting (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: 18, fontWeight: "800", textAlign: "left", writingDirection: "ltr", fontVariant: ["tabular-nums"] }}>{utm.easting.toFixed(4)}</Text></View>
+            <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 10, textAlign: "right" }}>Northing (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: 18, fontWeight: "800", textAlign: "left", writingDirection: "ltr", fontVariant: ["tabular-nums"] }}>{utm.northing.toFixed(4)}</Text></View>
           </View>
         </> : <>
           <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "700", textAlign: "right", writingDirection: "rtl" }}>مختصات پس از دریافت نمایش داده می‌شود</Text>
           <Text style={{ color: "#C9D9D0", fontSize: 12, lineHeight: 19, textAlign: "right", writingDirection: "rtl" }}>از مجوز موقعیت foreground استفاده می‌شود. این داده به‌تنهایی تصحیح RTK یا شمیم نیست.</Text>
-          <AppButton label="تنظیمات و اتصال NTRIP" icon="radio-outline" variant="secondary" onPress={() => router.push("/(tabs)/receiver")} />
         </>}
       </View>
       {currentFix ? <View style={{ flexDirection: "row", gap: 8 }}>
@@ -182,8 +180,8 @@ export default function CaptureScreen() {
       <SectionTitle trailing={<Badge label={ntripLabel} tone={ntripStatus === "receiving" ? "good" : ntripStatus === "error" ? "warning" : "neutral"} icon="radio-outline" />}>جزئیات موقعیت و اتصال</SectionTitle>
       {[
         ["زمان برداشت", captureTime],
-        ["عرض جغرافیایی", currentFix ? currentFix.latitude.toFixed(4) : "—"],
-        ["طول جغرافیایی", currentFix ? currentFix.longitude.toFixed(4) : "—"],
+        ["عرض جغرافیایی", currentFix ? currentFix.latitude.toFixed(8) : "—"],
+        ["طول جغرافیایی", currentFix ? currentFix.longitude.toFixed(8) : "—"],
         ["وضعیت NTRIP", ntripLabel],
       ].map(([label, value]) => <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 8 }}>
         <Text style={[S.mono, { flex: 1, textAlign: "left", writingDirection: "ltr", fontSize: 13 }]}>{value}</Text>

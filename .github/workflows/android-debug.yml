@@ -10,6 +10,10 @@ permissions:
 
 env:
   CI: true
+  # Optional repository Actions secrets. These are public/browser-side configuration,
+  # not server credentials; keep them out of source and build logs.
+  MANUS_API_URL: ${{ secrets.MANUS_API_URL }}
+  MANUS_API_BROWSER_KEY: ${{ secrets.MANUS_API_BROWSER_KEY }}
 
 jobs:
   android-debug:

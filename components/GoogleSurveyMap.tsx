@@ -30,7 +30,7 @@ type Props = {
   onLoadError: (message: string) => void;
 };
 
-type RuntimeExtra = { apiBaseUrl?: string; googleMapsBrowserKey?: string };
+type RuntimeExtra = { mapsApiBaseUrl?: string; mapsOrigin?: string; googleMapsBrowserKey?: string };
 const DEFAULT_CENTER = { latitude: 35.6892, longitude: 51.389 };
 
 function makeHtml(apiBaseUrl: string, browserKey: string, center: LatLng): string {
@@ -56,12 +56,13 @@ export default function GoogleSurveyMap({ initialCenter, points, draftPoints, dr
   const webView = useRef<WebView>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const extra = (Constants.expoConfig?.extra ?? {}) as RuntimeExtra;
-  const apiBaseUrl = extra.apiBaseUrl?.trim() ?? "";
+  const apiBaseUrl = extra.mapsApiBaseUrl?.trim() ?? "";
+  const mapsOrigin = extra.mapsOrigin?.trim() ?? "";
   const browserKey = extra.googleMapsBrowserKey?.trim() ?? "";
   const center = useMemo(() => initialCenter && Number.isFinite(initialCenter.latitude) && Number.isFinite(initialCenter.longitude) ? initialCenter : DEFAULT_CENTER, [initialCenter]);
   const html = useMemo(() => apiBaseUrl && browserKey ? makeHtml(apiBaseUrl, browserKey, center) : "", [apiBaseUrl, browserKey, center]);
   const reportError = useCallback((message: string) => { setLoadError(message); onLoadError(message); }, [onLoadError]);
-  const configError = Platform.OS === "web" ? null : !browserKey ? "Google Maps browser key is not configured. Add MANUS_API_BROWSER_KEY to the app build environment." : !apiBaseUrl ? "Map API base URL is missing. Configure EXPO_PUBLIC_API_BASE_URL." : null;
+  const configError = Platform.OS === "web" ? null : !browserKey ? "کلید مرورگری Google Maps در این build تنظیم نشده است." : !apiBaseUrl ? "نشانی پراکسی نقشه در build تنظیم نشده است؛ MANUS_API_URL لازم است." : !mapsOrigin ? "مبدأ مجاز WebView نقشه تنظیم نشده است." : null;
   const activeError = loadError ?? configError;
   useEffect(() => { if (configError) onLoadError(configError); }, [configError, onLoadError]);
   useEffect(() => {
@@ -83,7 +84,7 @@ export default function GoogleSurveyMap({ initialCenter, points, draftPoints, dr
   };
   if (Platform.OS === "web") return <Fallback message="Interactive Google Maps is available in the native app only. The schematic survey map remains available below." />;
   if (activeError || !html) return <Fallback message={activeError || "Google Maps is unavailable. Check the browser key and network connection."} />;
-  return <View style={{ height: 310, overflow: "hidden", borderRadius: 14, backgroundColor: "#edf2ec" }}><NativeMapWebView ref={(instance) => { webView.current = instance; }} originWhitelist={["*"]} source={{ html, baseUrl: apiBaseUrl }} javaScriptEnabled domStorageEnabled onMessage={handleMessage} onError={() => reportError("Google Maps could not load. Check network access and the browser key.")} onHttpError={() => reportError("The map service returned an error. Check network access and proxy configuration.")} onLoadEnd={() => {
+  return <View style={{ height: 310, overflow: "hidden", borderRadius: 14, backgroundColor: "#edf2ec" }}><NativeMapWebView ref={(instance) => { webView.current = instance; }} originWhitelist={["https://*", "file://*"]} source={{ html, baseUrl: mapsOrigin }} javaScriptEnabled domStorageEnabled onMessage={handleMessage} onError={() => reportError("بارگذاری Google Maps ناموفق بود؛ اینترنت و کلید مرورگری را بررسی کنید.")} onHttpError={() => reportError("پراکسی نقشه پاسخ خطا داد؛ اتصال یا پیکربندی پراکسی را بررسی کنید.")} onLoadEnd={() => {
     const serialized = JSON.stringify(points).replace(/</g, "\\u003c");
     const draft = JSON.stringify(draftPoints).replace(/</g, "\\u003c");
     webView.current?.injectJavaScript(`window.__surveyDrawMode=${drawMode};window.__surveyPoints=${serialized};window.__surveyDraft=${draft};window.__surveyPolygon=${draftIsPolygon};window.renderSurvey&&window.renderSurvey(window.__surveyPoints,window.__surveyDraft,window.__surveyPolygon);true;`);

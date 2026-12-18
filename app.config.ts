@@ -55,7 +55,10 @@ const publicRuntime = {
     process.env.VITE_APP_ID ??
     process.env.EXPO_PUBLIC_APP_ID ??
     "",
-  apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "",
+  // Google Maps proxy uses the Manus platform API host; keep it separate from the app API.
+  mapsApiBaseUrl: process.env.MANUS_API_URL ?? "",
+  // WebView requests must originate from the published app domain accepted by the proxy.
+  mapsOrigin: process.env.EXPO_PUBLIC_MAPS_ORIGIN ?? "https://rahyaab-mjbhaz5u.manus.space",
   // This must be a browser-restricted key, never the server-side MANUS_API_KEY.
   googleMapsBrowserKey: process.env.MANUS_API_BROWSER_KEY ?? "",
 };

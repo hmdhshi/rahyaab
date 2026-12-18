@@ -117,6 +117,26 @@ export default function ReceiverScreen() {
     </Card>
 
     <Card>
+      <SectionTitle trailing={<Badge label="گیرندهٔ بیرونی هنوز متصل نیست" tone="warning" />}>منبع GNSS و اتصال جانبی</SectionTitle>
+      <View style={{ borderRadius: 13, backgroundColor: C.greenDeep, padding: 12, gap: 5 }}>
+        <View style={S.sectionRow}><Badge label="منبع فعلی: GPS گوشی" tone="good" icon="phone-portrait-outline" /><Ionicons name="navigate-circle-outline" size={21} color={C.lime} /></View>
+        <Text style={{ color: "#FFFFFF", textAlign: "right", writingDirection: "rtl", fontWeight: "800" }}>مختصات داشبورد از GNSS داخلی Android می‌آید.</Text>
+        <Text style={{ color: "#C9D9D0", textAlign: "right", writingDirection: "rtl", fontSize: 12, lineHeight: 18 }}>برای گیرندهٔ چندفرکانسهٔ بیرونی هنوز پروتکل/درایور و تزریق RTCM در این نسخه پیاده نشده؛ اتصال یا RTK Fix را جعل نمی‌کنیم.</Text>
+      </View>
+      <View style={{ gap: 9 }}>
+        <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, padding: 11, gap: 7 }}>
+          <View style={S.sectionRow}><Badge label="آماده نیست" tone="warning" /><Text style={[S.body, { fontWeight: "800" }]}>Bluetooth Classic / BLE</Text></View>
+          <Text style={S.small}>اسکن، جفت‌سازی و خواندن پروتکل گیرنده در این build فعال نیست. برای فعال‌سازی، مدل دقیق گیرنده و نوع اتصال (Classic یا BLE) لازم است.</Text>
+        </View>
+        <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, padding: 11, gap: 7 }}>
+          <View style={S.sectionRow}><Badge label="آماده نیست" tone="warning" /><Text style={[S.body, { fontWeight: "800" }]}>USB / Serial</Text></View>
+          <Text style={S.small}>USB Host، مجوز دستگاه و درایور serial هنوز پیاده نشده‌اند. کابل OTG به‌تنهایی به معنی اتصال داده یا پشتیبانی از گیرنده نیست.</Text>
+        </View>
+      </View>
+      <Text style={S.small}>وقتی گیرندهٔ جانبی پیاده‌سازی شود، همین‌جا انتخاب/اتصال و وضعیت واقعی منبع مختصات نمایش داده می‌شود؛ در حال حاضر NTRIP فقط stream را می‌گیرد و به گیرنده نمی‌فرستد.</Text>
+    </Card>
+
+    <Card>
       <SectionTitle trailing={<Ionicons name="radio-outline" size={19} color={C.green} />}>پارامترهای NTRIP / شمیم</SectionTitle>
       <Text style={S.small}>IP یا نام میزبان، درگاه، mountpoint و اعتبارنامه را از اپراتور حساب مجاز بگیرید. پورت رایج 2101 است، اما تنظیم سرویس شما ملاک است.</Text>
       <View style={S.sectionRow}>
