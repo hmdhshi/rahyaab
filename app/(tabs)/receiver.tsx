@@ -3,7 +3,7 @@ import { ActivityIndicator, Platform, Text, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { Ionicons } from "@expo/vector-icons";
 import { AppButton, Badge, C, Card, Page, S, SectionTitle, StorageNotice, TextField, ltrFieldStyle } from "@/components/survey-ui";
-import { useSurvey } from "@/components/survey-provider";
+import { useSurvey, type NtripStatus } from "@/components/survey-provider";
 import { connectNtrip, fetchNtripSourceTable, type NtripSession, type NtripSourceTableSession } from "@/lib/ntrip-client";
 import { validateNtripConfig, type NtripConfig, type NtripMountpoint } from "@/lib/ntrip-protocol";
 
@@ -11,10 +11,10 @@ const NTRIP_KEY = "rahyaab.ntrip.settings.v1";
 type Config = { host: string; port: string; mountpoint: string; username: string; password: string; sendGga: boolean; useTls: boolean; protocolVersion: "v1" | "v2" };
 const empty: Config = { host: "", port: "2101", mountpoint: "", username: "", password: "", sendGga: false, useTls: false, protocolVersion: "v2" };
 const constellations = ["GPS", "GLONASS", "Galileo", "BeiDou", "QZSS", "NavIC"];
-type ConnectionState = "idle" | "connecting" | "receiving" | "closed" | "error";
+type ConnectionState = NtripStatus;
 
 export default function ReceiverScreen() {
-  const { storageError, currentFix } = useSurvey();
+  const { storageError, currentFix, setNtripStatus } = useSurvey();
   const [form, setForm] = useState<Config>(empty);
   const [loaded, setLoaded] = useState(Platform.OS === "web");
   const [saved, setSaved] = useState(false);
@@ -36,8 +36,8 @@ export default function ReceiverScreen() {
       if (!active || !raw) return;
       try { setForm({ ...empty, ...(JSON.parse(raw) as Partial<Config>) }); setSaved(true); } catch { setMessage("تنظیم ذخیره‌شده قابل خواندن نیست؛ دوباره آن را وارد کنید."); }
     }).catch(() => { if (active) setMessage("خواندن تنظیم امن ممکن نشد؛ پس از بررسی Android دوباره تلاش کنید."); }).finally(() => { if (active) setLoaded(true); });
-    return () => { active = false; session.current?.disconnect(); tableSession.current?.cancel(); };
-  }, []);
+    return () => { active = false; session.current?.disconnect(); tableSession.current?.cancel(); setNtripStatus("closed"); };
+  }, [setNtripStatus]);
 
   useEffect(() => {
     session.current?.updateFix(currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude, altitude: currentFix.altitude } : null);
@@ -74,9 +74,10 @@ export default function ReceiverScreen() {
     setMessage("");
     setReceivedBytes(0);
     setConnection("connecting");
+    setNtripStatus("connecting");
     setConnectionMessage("در حال اتصال TCP و مذاکره با mountpoint…");
     session.current = connectNtrip(config, {
-      onState: (state, detail) => { setConnection(state); setConnectionMessage(detail); },
+      onState: (state, detail) => { setConnection(state); setNtripStatus(state); setConnectionMessage(detail); },
       onBytes: setReceivedBytes,
     });
     session.current.updateFix(currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude, altitude: currentFix.altitude } : null);
@@ -99,6 +100,7 @@ export default function ReceiverScreen() {
     session.current?.disconnect();
     session.current = null;
     setConnection("closed");
+    setNtripStatus("closed");
     setConnectionMessage("اتصال به درخواست شما بسته شد.");
   };
   const active = connection === "connecting" || connection === "receiving";

@@ -4,12 +4,15 @@ import type { GeoPoint, SurveyShape } from "@/lib/surveying";
 import { isStoredSurvey } from "@/lib/survey-storage";
 
 type CurrentFix = { latitude: number; longitude: number; altitude: number | null; accuracy: number | null; speed?: number | null; capturedAt: string };
+type NtripStatus = "idle" | "connecting" | "receiving" | "closed" | "error";
 type SurveyContextValue = {
   points: GeoPoint[];
   shapes: SurveyShape[];
   currentFix: CurrentFix | null;
   ready: boolean;
   storageError: string | null;
+  ntripStatus: NtripStatus;
+  setNtripStatus: (status: NtripStatus) => void;
   setCurrentFix: (fix: CurrentFix | null) => void;
   addPoint: (fix: CurrentFix, name?: string, source?: GeoPoint["source"]) => GeoPoint;
   removePoint: (id: string) => void;
@@ -26,6 +29,7 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [storageReadable, setStorageReadable] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [ntripStatus, setNtripStatus] = useState<NtripStatus>("idle");
 
   useEffect(() => {
     let mounted = true;
@@ -90,7 +94,7 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
     return shape;
   }, [shapes]);
 
-  const value = useMemo(() => ({ points, shapes, currentFix, ready, storageError, setCurrentFix, addPoint, removePoint, createShape }), [points, shapes, currentFix, ready, storageError, setCurrentFix, addPoint, removePoint, createShape]);
+  const value = useMemo(() => ({ points, shapes, currentFix, ready, storageError, ntripStatus, setNtripStatus, setCurrentFix, addPoint, removePoint, createShape }), [points, shapes, currentFix, ready, storageError, ntripStatus, setCurrentFix, addPoint, removePoint, createShape]);
   return <SurveyContext.Provider value={value}>{children}</SurveyContext.Provider>;
 }
 
@@ -99,4 +103,4 @@ export function useSurvey() {
   if (!value) throw new Error("useSurvey must be used inside SurveyProvider");
   return value;
 }
-export type { CurrentFix };
+export type { CurrentFix, NtripStatus };

@@ -19,7 +19,7 @@ function fixFromLocation(position: Location.LocationObject): CurrentFix {
 }
 
 export default function CaptureScreen() {
-  const { points, shapes, currentFix, setCurrentFix, addPoint, ready, storageError } = useSurvey();
+  const { points, shapes, currentFix, setCurrentFix, addPoint, ready, storageError, ntripStatus } = useSurvey();
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState(false);
   const [message, setMessage] = useState("");
@@ -115,6 +115,10 @@ export default function CaptureScreen() {
     try { utm = toUTM(currentFix.latitude, currentFix.longitude); } catch { utm = null; }
   }
   const notices = currentFix ? qualityNotices({ latitude: currentFix.latitude, longitude: currentFix.longitude, accuracy: currentFix.accuracy }, points) : [];
+  const ntripLabel = ntripStatus === "receiving" ? "جریان دریافت می‌شود" : ntripStatus === "connecting" ? "در حال اتصال" : ntripStatus === "error" ? "خطای اتصال" : ntripStatus === "closed" ? "اتصال بسته است" : "اتصال برقرار نیست";
+  const captureTime = currentFix && Number.isFinite(Date.parse(currentFix.capturedAt))
+    ? new Date(currentFix.capturedAt).toLocaleString("fa-IR")
+    : "—";
 
   return <Page eyebrow="میز کار میدانی" title="برداشت" subtitle="مختصات روشن، وضعیت واقعی؛ بدون حدس‌زدن RTK.">
     <StorageNotice message={storageError} />
@@ -154,6 +158,20 @@ export default function CaptureScreen() {
         </View>
       </View>
     </View>
+
+    <Card>
+      <SectionTitle trailing={<Badge label={ntripLabel} tone={ntripStatus === "receiving" ? "good" : ntripStatus === "error" ? "warning" : "neutral"} icon="radio-outline" />}>جزئیات موقعیت و اتصال</SectionTitle>
+      {[
+        ["زمان برداشت", captureTime],
+        ["عرض جغرافیایی", currentFix ? currentFix.latitude.toFixed(8) : "—"],
+        ["طول جغرافیایی", currentFix ? currentFix.longitude.toFixed(8) : "—"],
+        ["وضعیت NTRIP", ntripLabel],
+      ].map(([label, value]) => <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 8 }}>
+        <Text style={[S.mono, { flex: 1, textAlign: "left", writingDirection: "ltr", fontSize: 13 }]}>{value}</Text>
+        <Text style={[S.body, { fontWeight: "700" }]}>{label}</Text>
+      </View>)}
+      <Text style={S.small}>زمان و مختصات از آخرین موقعیت دریافت‌شده در این نشست هستند؛ «جریان دریافت می‌شود» به معنی تزریق RTCM به گیرنده یا RTK Fix نیست.</Text>
+    </Card>
 
     <Card>
       <SectionTitle trailing={<Badge label={compass ? (compass.calibration >= 2 ? "حسگر آماده" : "کالیبراسیون ضعیف") : "قطب‌نما"} tone={compass && compass.calibration >= 2 ? "good" : "warning"} icon="compass-outline" />}>قطب‌نمای دستگاه</SectionTitle>
