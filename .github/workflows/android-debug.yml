@@ -51,25 +51,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          unsigned_apk="app/build/outputs/apk/release/app-release-unsigned.apk"
-          test -f "$unsigned_apk"
-          unzip -l "$unsigned_apk" | grep -q 'assets/index.android.bundle' || {
+          echo "Release APK outputs:"
+          find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print
+          release_apk="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          test -n "$release_apk"
+          bundle_entry="$(unzip -Z1 "$release_apk" | grep -E '^assets/index\.android\.bundle(\.hbc)?$' | head -n 1 || true)"
+          test -n "$bundle_entry" || {
             echo "Release APK does not contain the embedded JavaScript bundle." >&2
+            unzip -Z1 "$release_apk" | grep -Ei 'bundle|index\.android' | head -40 || true
             exit 1
           }
-          keytool -genkeypair -v \
-            -keystore "$RUNNER_TEMP/rahyaab-ci-debug.keystore" \
-            -storepass android -alias androiddebugkey -keypass android \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
           apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$apksigner"
-          "$apksigner" sign \
-            --ks "$RUNNER_TEMP/rahyaab-ci-debug.keystore" \
-            --ks-key-alias androiddebugkey \
-            --ks-pass pass:android --key-pass pass:android \
-            --out app/build/outputs/apk/release/rahyaab-standalone.apk \
-            "$unsigned_apk"
+          "$apksigner" verify "$release_apk"
+          cp "$release_apk" app/build/outputs/apk/release/rahyaab-standalone.apk
           "$apksigner" verify app/build/outputs/apk/release/rahyaab-standalone.apk
 
       - name: Upload standalone APK
