@@ -190,7 +190,7 @@ export default function CaptureScreen() {
     <Card>
       <SectionTitle trailing={<Badge label={`${points.length} نقطهٔ پروژه`} tone={points.length ? "good" : "neutral"} icon="map-outline" />}>نقشهٔ آنلاین برداشت</SectionTitle>
       <Text style={S.small}>نقاط ذخیره‌شدهٔ همین پروژه روی Google Maps نشان داده می‌شوند؛ پس از «ثبت نقطه»، نشانگر تازه به‌روزرسانی و نقشه روی آن متمرکز می‌شود.</Text>
-      <GoogleSurveyMap initialCenter={captureMapCenter} currentLocation={currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude) ? { latitude: currentFix.latitude, longitude: currentFix.longitude } : null} focusPoint={latestPoint} points={points} draftPoints={EMPTY_MAP_DRAFT} draftIsPolygon={false} drawMode={false} onMapTap={ignoreMapTap} onLoadError={handleMapLoadError} />
+      <GoogleSurveyMap initialCenter={captureMapCenter} currentLocation={currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude) ? { latitude: currentFix.latitude, longitude: currentFix.longitude } : null} focusPoint={latestPoint} points={points} shapes={shapes} draftPoints={EMPTY_MAP_DRAFT} draftIsPolygon={false} drawMode={false} onMapTap={ignoreMapTap} onLoadError={handleMapLoadError} />
     </Card>
 
     <Card>
