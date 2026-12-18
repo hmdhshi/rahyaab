@@ -159,6 +159,15 @@ export default function CaptureScreen() {
           <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "800", writingDirection: "rtl" }}>{currentFix ? "موقعیت دریافت شد" : "منتظر دریافت موقعیت"}</Text>
         </View>
       </View>
+      <View style={{ borderRadius: 12, backgroundColor: "rgba(255,255,255,0.07)", padding: 10, gap: 5 }}>
+        <View style={S.sectionRow}>
+          <Badge label={currentFix ? "نامشخص" : "بدون موقعیت"} tone={currentFix ? "warning" : "neutral"} icon="navigate-outline" />
+          <Text style={{ color: "#FFFFFF", fontSize: 14, fontWeight: "800", writingDirection: "rtl" }}>نوع Fix</Text>
+        </View>
+        <Text style={{ color: "#C9D9D0", fontSize: 11, lineHeight: 17, textAlign: "right", writingDirection: "rtl" }}>
+          {currentFix ? "موقعیت گوشی موجود است؛ Android Location نوع 2D/3D، DGPS یا RTK را گزارش نمی‌کند." : "پس از دریافت موقعیت، نوع حل فقط در صورت ارائهٔ دادهٔ معتبر گیرنده نمایش داده می‌شود."}
+        </Text>
+      </View>
       <AppButton label={ntripStatus === "receiving" ? "مدیریت اتصال NTRIP" : "اتصال به NTRIP"} icon="radio-outline" onPress={() => router.push("/(tabs)/receiver")} />
       <View style={{ borderRadius: 15, backgroundColor: "rgba(255,255,255,0.07)", padding: 13, gap: 10 }}>
         {utm ? <>
