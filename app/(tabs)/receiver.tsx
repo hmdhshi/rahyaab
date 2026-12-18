@@ -1,23 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Text, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { Ionicons } from "@expo/vector-icons";
 import { AppButton, Badge, C, Card, Page, S, SectionTitle, StorageNotice, TextField, ltrFieldStyle } from "@/components/survey-ui";
 import { useSurvey } from "@/components/survey-provider";
+import { connectNtrip, type NtripSession } from "@/lib/ntrip-client";
+import { validateNtripConfig, type NtripConfig } from "@/lib/ntrip-protocol";
 
 const NTRIP_KEY = "rahyaab.ntrip.settings.v1";
-type Config = { host: string; port: string; mountpoint: string; username: string; password: string };
-const empty: Config = { host: "", port: "2101", mountpoint: "", username: "", password: "" };
+type Config = { host: string; port: string; mountpoint: string; username: string; password: string; sendGga: boolean; useTls: boolean };
+const empty: Config = { host: "", port: "2101", mountpoint: "", username: "", password: "", sendGga: false, useTls: false };
 const constellations = ["GPS", "GLONASS", "Galileo", "BeiDou", "QZSS", "NavIC"];
+type ConnectionState = "idle" | "connecting" | "receiving" | "closed" | "error";
 
 export default function ReceiverScreen() {
-  const { storageError } = useSurvey();
+  const { storageError, currentFix } = useSurvey();
   const [form, setForm] = useState<Config>(empty);
   const [loaded, setLoaded] = useState(Platform.OS === "web");
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const update = (key: keyof Config, value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const [connection, setConnection] = useState<ConnectionState>("idle");
+  const [connectionMessage, setConnectionMessage] = useState("هنوز به caster وصل نشده‌اید.");
+  const [receivedBytes, setReceivedBytes] = useState(0);
+  const session = useRef<NtripSession | null>(null);
+  const update = (key: keyof Config, value: string | boolean) => setForm((current) => ({ ...current, [key]: value }));
 
   useEffect(() => {
     let active = true;
@@ -26,56 +33,101 @@ export default function ReceiverScreen() {
       if (!active || !raw) return;
       try { setForm({ ...empty, ...(JSON.parse(raw) as Partial<Config>) }); setSaved(true); } catch { setMessage("تنظیم ذخیره‌شده قابل خواندن نیست؛ دوباره آن را وارد کنید."); }
     }).catch(() => { if (active) setMessage("خواندن تنظیم امن ممکن نشد؛ پس از بررسی Android دوباره تلاش کنید."); }).finally(() => { if (active) setLoaded(true); });
-    return () => { active = false; };
+    return () => { active = false; session.current?.disconnect(); };
   }, []);
+
+  useEffect(() => {
+    session.current?.updateFix(currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude, altitude: currentFix.altitude } : null);
+  }, [currentFix]);
+
+  const asConfig = (): NtripConfig => ({ host: form.host.trim(), port: Number(form.port), mountpoint: form.mountpoint.trim(), username: form.username.trim(), password: form.password, sendGga: form.sendGga, useTls: form.useTls });
 
   const save = async () => {
     setMessage("");
-    const port = Number(form.port);
-    if (!form.host.trim() || !form.mountpoint.trim() || !Number.isInteger(port) || port < 1 || port > 65535) {
-      setMessage("نشانی caster، mountpoint و درگاه معتبر را وارد کنید.");
-      return;
-    }
+    const config = asConfig();
+    const problem = validateNtripConfig(config);
+    if (problem) { setMessage(problem); return; }
     setBusy(true);
     try {
       if (Platform.OS === "web") {
         setSaved(true);
-        setMessage("تنظیمات فقط در همین پیش‌نمایش موقت است؛ برای ذخیرهٔ رمز به Android و SecureStore نیاز است.");
+        setMessage("پیکربندی فقط در همین پیش‌نمایش موقت است؛ رمز را در وب ذخیره نکنید.");
       } else {
         if (!(await SecureStore.isAvailableAsync())) throw new Error("SecureStore روی این دستگاه در دسترس نیست.");
         await SecureStore.setItemAsync(NTRIP_KEY, JSON.stringify(form));
         setSaved(true);
-        setMessage("تنظیمات در مخزن امن Android ذخیره شد. اتصال RTCM هنوز فعال نشده است.");
+        setMessage("تنظیمات caster با موفقیت در مخزن امن Android ذخیره شد.");
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ذخیرهٔ تنظیمات ناموفق بود.");
     } finally { setBusy(false); }
   };
 
-  return <Page eyebrow="GNSS و تصحیحات" title="گیرنده و NTRIP" subtitle="مشخصات واقعی فقط از گیرندهٔ سازگار خوانده می‌شوند؛ وضعیت ساختگی نشان داده نمی‌شود.">
+  const startConnection = () => {
+    const config = asConfig();
+    const problem = validateNtripConfig(config);
+    if (problem) { setMessage(problem); return; }
+    if (config.sendGga && !currentFix) { setMessage("برای mountpointهای VRS که به GGA نیاز دارند، ابتدا از صفحهٔ برداشت موقعیت بگیرید."); return; }
+    setMessage("");
+    setReceivedBytes(0);
+    setConnection("connecting");
+    setConnectionMessage("در حال اتصال TCP و مذاکره با mountpoint…");
+    session.current = connectNtrip(config, {
+      onState: (state, detail) => { setConnection(state); setConnectionMessage(detail); },
+      onBytes: setReceivedBytes,
+    });
+    session.current.updateFix(currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude, altitude: currentFix.altitude } : null);
+  };
+
+  const disconnect = () => {
+    session.current?.disconnect();
+    session.current = null;
+    setConnection("closed");
+    setConnectionMessage("اتصال به درخواست شما بسته شد.");
+  };
+  const active = connection === "connecting" || connection === "receiving";
+  const statusLabel = connection === "receiving" ? "جریان دریافت می‌شود" : connection === "connecting" ? "در حال اتصال" : connection === "error" ? "خطای اتصال" : connection === "closed" ? "اتصال بسته است" : "اتصال برقرار نیست";
+  const statusTone = connection === "receiving" ? "good" : connection === "error" ? "warning" : "neutral";
+
+  return <Page eyebrow="GNSS و تصحیحات" title="گیرنده و NTRIP" subtitle="اتصال به caster و دریافت جریان؛ تزریق RTCM به گیرنده نیازمند adapter جداگانه است.">
     <StorageNotice message={storageError} />
     <Card style={{ backgroundColor: C.greenDeep, borderColor: C.greenDeep }}>
-      <View style={S.sectionRow}><Badge label="اتصال برقرار نیست" tone="warning" icon="radio-outline" /><Ionicons name="hardware-chip-outline" size={23} color={C.lime} /></View>
-      <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 17, textAlign: "right", writingDirection: "rtl" }}>گیرندهٔ خارجی هنوز متصل نشده</Text>
-      <Text style={{ color: "#C9D9D0", fontSize: 12, lineHeight: 19, textAlign: "right", writingDirection: "rtl" }}>موقعیت گوشی را می‌توان جداگانه برداشت کرد؛ این به معنی GNSS دوفرکانسه، RTK Float/Fixed یا تصحیح SHAMIM نیست.</Text>
+      <View style={S.sectionRow}><Badge label={statusLabel} tone={statusTone} icon="radio-outline" /><Ionicons name="hardware-chip-outline" size={23} color={C.lime} /></View>
+      <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 17, textAlign: "right", writingDirection: "rtl" }}>{connectionMessage}</Text>
+      <View style={S.sectionRow}><Text style={{ color: C.lime, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{(receivedBytes / 1024).toFixed(1)} KB</Text><Text style={{ color: "#C9D9D0", fontSize: 12, writingDirection: "rtl" }}>دادهٔ دریافتی از caster</Text></View>
+      <Text style={{ color: "#C9D9D0", fontSize: 12, lineHeight: 19, textAlign: "right", writingDirection: "rtl" }}>دریافت بایت به‌تنهایی تأیید نمی‌کند که پیام‌ها RTCM معتبرند یا گیرندهٔ شما RTK Fix گرفته است.</Text>
     </Card>
 
     <Card>
-      <SectionTitle trailing={<Ionicons name="radio-outline" size={19} color={C.green} />}>تنظیم NTRIP / شمیم</SectionTitle>
-      <Text style={S.small}>آدرس caster، درگاه، mountpoint و اعتبارنامه را از اپراتور/حساب مجاز سرویس بگیرید. اطلاعات سرویس حدس زده نمی‌شود.</Text>
-      <TextField label="نشانی caster (بدون http://)" value={form.host} onChangeText={(value) => update("host", value)} placeholder="caster.example.ir" autoCapitalize="none" style={ltrFieldStyle} />
+      <SectionTitle trailing={<Ionicons name="radio-outline" size={19} color={C.green} />}>پارامترهای NTRIP / شمیم</SectionTitle>
+      <Text style={S.small}>IP یا نام میزبان، درگاه، mountpoint و اعتبارنامه را از اپراتور حساب مجاز بگیرید. پورت رایج 2101 است، اما تنظیم سرویس شما ملاک است.</Text>
+      <TextField label="IP یا نام میزبان کستر" value={form.host} onChangeText={(value) => update("host", value)} placeholder="192.0.2.10 یا caster.example.ir" autoCapitalize="none" style={ltrFieldStyle} editable={!active} />
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1 }}><TextField label="درگاه" value={form.port} onChangeText={(value) => update("port", value)} placeholder="2101" keyboardType="numeric" style={ltrFieldStyle} /></View>
-        <View style={{ flex: 2 }}><TextField label="Mountpoint" value={form.mountpoint} onChangeText={(value) => update("mountpoint", value)} placeholder="MOUNT" autoCapitalize="characters" style={ltrFieldStyle} /></View>
+        <View style={{ flex: 1 }}><TextField label="درگاه TCP" value={form.port} onChangeText={(value) => update("port", value)} placeholder="2101" keyboardType="numeric" style={ltrFieldStyle} editable={!active} /></View>
+        <View style={{ flex: 2 }}><TextField label="Mountpoint" value={form.mountpoint} onChangeText={(value) => update("mountpoint", value)} placeholder="MOUNT" autoCapitalize="characters" style={ltrFieldStyle} editable={!active} /></View>
       </View>
-      <TextField label="نام کاربری" value={form.username} onChangeText={(value) => update("username", value)} placeholder="شناسهٔ سرویس" autoCapitalize="none" style={ltrFieldStyle} />
-      <TextField label="گذرواژه" value={form.password} onChangeText={(value) => update("password", value)} placeholder="••••••••" secureTextEntry style={ltrFieldStyle} />
-      <AppButton label={busy ? "در حال ذخیره…" : "ذخیرهٔ تنظیمات"} icon={busy ? undefined : "lock-closed-outline"} onPress={() => { void save(); }} disabled={busy || !loaded} />
+      <TextField label="نام کاربری" value={form.username} onChangeText={(value) => update("username", value)} placeholder="شناسهٔ سرویس" autoCapitalize="none" style={ltrFieldStyle} editable={!active} />
+      <TextField label="گذرواژه" value={form.password} onChangeText={(value) => update("password", value)} placeholder="••••••••" secureTextEntry autoCapitalize="none" style={ltrFieldStyle} editable={!active} />
+      <View style={[S.sectionRow, { backgroundColor: "#F5F6F1", borderRadius: 13, padding: 11 }]}>
+        <AppButton label={form.useTls ? "TLS امن روشن" : "TCP بدون TLS"} icon={form.useTls ? "lock-closed-outline" : "lock-open-outline"} variant={form.useTls ? "primary" : "secondary"} disabled={active} onPress={() => update("useTls", !form.useTls)} />
+        <View style={{ flex: 1 }}><Text style={[S.body, { fontWeight: "800" }]}>رمزنگاری مسیر شبکه</Text><Text style={S.small}>طبق پشتیبانی caster انتخاب کنید؛ معمولاً TLS روی پورت ۴۴۳</Text></View>
+      </View>
+      <View style={[S.sectionRow, { backgroundColor: "#F5F6F1", borderRadius: 13, padding: 11 }]}>
+        <AppButton label={form.sendGga ? "ارسال GGA روشن" : "ارسال GGA خاموش"} icon={form.sendGga ? "navigate" : "navigate-outline"} variant={form.sendGga ? "primary" : "secondary"} disabled={active} onPress={() => update("sendGga", !form.sendGga)} />
+        <View style={{ flex: 1 }}><Text style={[S.body, { fontWeight: "800" }]}>ارسال موقعیت GGA</Text><Text style={S.small}>برای VRS/شبکه‌هایی که نیاز دارند؛ هر ۱۰ ثانیه</Text></View>
+      </View>
+      {form.sendGga && currentFix ? <Text style={S.small}>موقعیت فعلی برای GGA: {currentFix.latitude.toFixed(5)}, {currentFix.longitude.toFixed(5)}</Text> : null}
+      <View style={{ flexDirection: "row", gap: 9 }}>
+        <View style={{ flex: 1 }}><AppButton label="ذخیرهٔ امن" icon="lock-closed-outline" variant="secondary" onPress={() => { void save(); }} disabled={busy || !loaded || active} /></View>
+        <View style={{ flex: 1 }}><AppButton label={active ? "قطع اتصال" : "اتصال به NTRIP"} icon={active ? "close-circle-outline" : "radio-outline"} onPress={active ? disconnect : startConnection} disabled={busy || (!loaded && Platform.OS !== "web")} /></View>
+      </View>
       {busy ? <ActivityIndicator color={C.green} /> : null}
-      {saved ? <Badge label="پیکربندی ذخیره‌شده · اتصال خاموش" tone="good" /> : null}
+      {saved ? <Badge label="پیکربندی ذخیره‌شده در این دستگاه" tone="good" /> : null}
       {message ? <Text style={S.small}>{message}</Text> : null}
-      <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10 }}>
-        <Text style={S.small}>در این build انتقال NTRIP/RTCM، ارسال GGA، اتصال Bluetooth/USB و تست caster پیاده نشده است. برای RTK باید مدل گیرنده و SDK/پروتکل آن مشخص و روی همان سخت‌افزار آزمون شود.</Text>
+      <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10, gap: 6 }}>
+        <Text style={S.small}>اتصال مستقیم TCP به caster و احراز هویت Basic پیاده شده است. این build در حال حاضر stream را فقط دریافت و حجمش را نشان می‌دهد؛ بایت‌های RTCM هنوز به گیرندهٔ Bluetooth/USB ارسال نمی‌شوند.</Text>
+        {!form.useTls ? <Text style={[S.small, { color: C.red, fontWeight: "800" }]}>هشدار امنیتی: در حالت TCP معمولی، نام کاربری/گذرواژه با رمزنگاری TLS منتقل نمی‌شوند. اگر caster TLS را پشتیبانی می‌کند، TLS را روشن و درگاه امن آن را وارد کنید.</Text> : null}
+        <Text style={S.small}>از Android با APK native استفاده کنید؛ ماژول TCP در Expo Go و پیش‌نمایش وب در دسترس نیست. برای RTK واقعی، مدل/SDK و روش اتصال گیرنده را مشخص کنید تا مسیر تزریق RTCM و وضعیت Fix پیاده شود.</Text>
       </View>
     </Card>
 
@@ -86,7 +138,7 @@ export default function ReceiverScreen() {
       <View style={{ backgroundColor: "#F5F6F1", borderRadius: 14, padding: 12, gap: 8 }}>
         <View style={S.sectionRow}><Text style={[S.mono, { color: C.amber }]}>—</Text><Text style={S.small}>تعداد ماهواره / C/N₀ / باند</Text></View>
         <View style={S.sectionRow}><Text style={[S.mono, { color: C.amber }]}>—</Text><Text style={S.small}>حالت RTK Fix / Float</Text></View>
-        <Text style={[S.small, { color: C.ink }]}>برای نمایش این مقادیر باید adapter گیرنده دادهٔ واقعی و زمان‌دار ارائه کند؛ API عمومی موقعیت آن‌ها را تضمین نمی‌کند.</Text>
+        <Text style={[S.small, { color: C.ink }]}>این مقادیر باید از API یا پروتکل گیرندهٔ GNSS خوانده شوند؛ دریافت stream به‌تنهایی آن‌ها را نشان نمی‌دهد.</Text>
       </View>
     </Card>
 

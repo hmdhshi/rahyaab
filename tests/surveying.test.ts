@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildDxf, buildReportHtml, buildTextExport, haversineMeters, isUTMDomainValid, polygonAreaSquareMeters, qualityNotices, shapeLength, toUTM, type GeoPoint } from "../lib/surveying";
 import { isStoredSurvey } from "../lib/survey-storage";
+import { buildGgaSentence, buildNtripRequest, parseNtripHandshake, validateNtripConfig, type NtripConfig } from "../lib/ntrip-protocol";
 
 const point = (id: string, latitude: number, longitude: number, name = id): GeoPoint => ({ id, name, latitude, longitude, capturedAt: "2026-12-18T00:00:00.000Z", source: "manual", accuracy: null });
 
@@ -102,5 +103,34 @@ describe("persisted survey validation", () => {
     expect(isStoredSurvey({ points: "not-an-array", shapes: [] })).toBe(false);
     expect(isStoredSurvey({ points: [{ ...legacy, latitude: "85" }], shapes: [] })).toBe(false);
     expect(isStoredSurvey({ points: [], shapes: [{ id: "x", name: "bad", kind: "area", pointIds: [] }] })).toBe(false);
+  });
+});
+
+describe("NTRIP protocol helpers", () => {
+  const config: NtripConfig = { host: "caster.example", port: 2101, mountpoint: "MOUNT1", username: "user", password: "pass", sendGga: true, useTls: false };
+
+  it("validates caster settings and builds an authenticated NTRIP request", () => {
+    expect(validateNtripConfig(config)).toBeNull();
+    expect(validateNtripConfig({ ...config, port: 70000 })).toContain("درگاه");
+    expect(validateNtripConfig({ ...config, mountpoint: "bad/path" })).toContain("mountpoint");
+    const request = buildNtripRequest(config);
+    expect(request).toContain("GET /MOUNT1 HTTP/1.1");
+    expect(request).toContain("Authorization: Basic dXNlcjpwYXNz");
+    expect(request).toContain("Ntrip-Version: Ntrip/2.0");
+  });
+
+  it("parses accepted stream headers, authentication errors, and trailing RTCM bytes", () => {
+    const response = new TextEncoder().encode("HTTP/1.1 200 OK\r\nServer: caster\r\n\r\nabc");
+    expect(parseNtripHandshake(response)).toMatchObject({ accepted: true, initialPayloadBytes: 3 });
+    expect(parseNtripHandshake(new TextEncoder().encode("ICY 200 OK\r\nabc"))).toMatchObject({ accepted: true, initialPayloadBytes: 3 });
+    expect(parseNtripHandshake(new TextEncoder().encode("HTTP/1.1 401 Unauthorized\r\n\r\n"))?.message).toContain("احراز هویت");
+  });
+
+  it("builds a checksum-valid GGA sentence from decimal coordinates", () => {
+    const gga = buildGgaSentence(35.5, -51.25, 123.4, new Date("2026-01-01T12:34:56Z"));
+    expect(gga).toContain("$GPGGA,123456.00,3530.0000,N,05115.0000,W,1,08");
+    const [body, checksum] = gga.slice(1).trim().split("*");
+    const computed = [...body!].reduce((value, character) => value ^ character.charCodeAt(0), 0).toString(16).toUpperCase().padStart(2, "0");
+    expect(checksum).toBe(computed);
   });
 });

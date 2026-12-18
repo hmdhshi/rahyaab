@@ -82,7 +82,7 @@ export function Metric({ label, value, unit, style }: { label: string; value: st
     </View>
   </View>;
 }
-export function TextField({ label, value, onChangeText, placeholder, keyboardType, secureTextEntry, autoCapitalize = "none", style, maxLength }: { label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; keyboardType?: "default" | "numeric" | "decimal-pad" | "url"; secureTextEntry?: boolean; autoCapitalize?: "none" | "sentences" | "words" | "characters"; style?: StyleProp<TextStyle>; maxLength?: number }) {
-  return <View style={{ gap: 7 }}><Text style={[S.small, { color: C.ink, fontWeight: "700" }]}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#9AA69F" keyboardType={keyboardType} secureTextEntry={secureTextEntry} autoCapitalize={autoCapitalize} maxLength={maxLength} style={[S.input, style]} /></View>;
+export function TextField({ label, value, onChangeText, placeholder, keyboardType, secureTextEntry, autoCapitalize = "none", style, maxLength, editable = true }: { label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; keyboardType?: "default" | "numeric" | "decimal-pad" | "url"; secureTextEntry?: boolean; autoCapitalize?: "none" | "sentences" | "words" | "characters"; style?: StyleProp<TextStyle>; maxLength?: number; editable?: boolean }) {
+  return <View style={{ gap: 7 }}><Text style={[S.small, { color: C.ink, fontWeight: "700" }]}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#9AA69F" keyboardType={keyboardType} secureTextEntry={secureTextEntry} autoCapitalize={autoCapitalize} maxLength={maxLength} editable={editable} style={[S.input, style, !editable && { opacity: 0.6 }]} /></View>;
 }
 export const ltrFieldStyle: TextStyle = { textAlign: "left", writingDirection: "ltr" };
