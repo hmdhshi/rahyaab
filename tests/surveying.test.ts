@@ -64,6 +64,23 @@ describe("quality notices and exports", () => {
     expect(saved.latitude).toBe(35.6892);
   });
 
+  it("exports supplied course, speed and vertical accuracy without inventing DOP or geoid values", () => {
+    const captured = { ...point("phone", 35.6892, 51.389), verticalAccuracy: 2.7, speed: 0.5, course: 85 };
+    const text = buildTextExport([captured], []);
+    const lines = text.split("\n");
+    const headerIndex = lines.findIndex((line) => line.startsWith("name\t"));
+    const headers = lines[headerIndex]!.split("\t");
+    const values = lines[headerIndex + 1]!.split("\t");
+    const row = Object.fromEntries(headers.map((header, index) => [header, values[index]]));
+    expect(row.vertical_accuracy_m).toBe("2.70");
+    expect(row.speed_mps).toBe("0.500");
+    expect(row.course_degrees).toBe("85.0");
+    expect(row.hdop).toBe("UNAVAILABLE");
+    expect(text).toContain("Orthometric/geoid values are not available");
+    expect(isStoredSurvey({ points: [captured], shapes: [] })).toBe(true);
+    expect(isStoredSurvey({ points: [{ ...captured, course: Number.NaN }], shapes: [] })).toBe(false);
+  });
+
   it("serializes UTM point rows into TXT and closed DXF polygons", () => {
     const points = [point("a", 0, 3, "A-1"), point("b", 0, 3.001, "B-2"), point("c", 0.001, 3.001, "C-3")];
     const shapes = [{ id: "s", name: "site", kind: "polygon" as const, pointIds: ["a", "b", "c"] }];

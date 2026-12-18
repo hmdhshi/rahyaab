@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { GeoPoint, SurveyShape } from "@/lib/surveying";
 import { isStoredSurvey } from "@/lib/survey-storage";
 
-type CurrentFix = { latitude: number; longitude: number; altitude: number | null; accuracy: number | null; speed?: number | null; capturedAt: string };
+type CurrentFix = { latitude: number; longitude: number; altitude: number | null; accuracy: number | null; verticalAccuracy?: number | null; speed?: number | null; course?: number | null; capturedAt: string };
 type NtripStatus = "idle" | "connecting" | "receiving" | "closed" | "error";
 type SurveyProject = { id: string; name: string; createdAt: string; updatedAt: string; points: GeoPoint[]; shapes: SurveyShape[] };
 type SurveyContextValue = {
@@ -49,7 +49,7 @@ export function SurveyProvider({ children }: { children: ReactNode }) {
   const activeProject = projects.find((p) => p.id === activeId) ?? projects[0]!;
   const updateActive = useCallback((fn: (p: SurveyProject) => SurveyProject) => setProjects((all) => all.map((p) => p.id === activeId ? { ...fn(p), updatedAt: new Date().toISOString() } : p)), [activeId]);
   const setCurrentFix = useCallback((fix: CurrentFix | null) => setCurrentFixState(fix), []);
-  const addPoint = useCallback((fix: CurrentFix, requestedName?: string, source: GeoPoint["source"] = "phone") => { const point: GeoPoint = { id: makeId(), name: requestedName?.trim() || `P-${String(activeProject.points.length + 1).padStart(3, "0")}`, latitude: fix.latitude, longitude: fix.longitude, altitude: fix.altitude, accuracy: fix.accuracy, capturedAt: fix.capturedAt, source }; updateActive((p) => ({ ...p, points: [...p.points, point] })); return point; }, [activeProject.points.length, updateActive]);
+  const addPoint = useCallback((fix: CurrentFix, requestedName?: string, source: GeoPoint["source"] = "phone") => { const point: GeoPoint = { id: makeId(), name: requestedName?.trim() || `P-${String(activeProject.points.length + 1).padStart(3, "0")}`, latitude: fix.latitude, longitude: fix.longitude, altitude: fix.altitude, accuracy: fix.accuracy, verticalAccuracy: fix.verticalAccuracy, speed: fix.speed, course: fix.course, capturedAt: fix.capturedAt, source }; updateActive((p) => ({ ...p, points: [...p.points, point] })); return point; }, [activeProject.points.length, updateActive]);
   const removePoint = useCallback((id: string) => updateActive((p) => ({ ...p, points: p.points.filter((x) => x.id !== id), shapes: p.shapes.filter((s) => !s.pointIds.includes(id)) })), [updateActive]);
   const createShape = useCallback((kind: SurveyShape["kind"], pointIds: string[]) => { const ids = [...new Set(pointIds)]; if (ids.length < (kind === "line" ? 2 : 3)) return null; const shape: SurveyShape = { id: makeId(), name: `${kind === "line" ? "خط" : "پلیگون"}-${activeProject.shapes.filter((x) => x.kind === kind).length + 1}`, kind, pointIds: ids }; updateActive((p) => ({ ...p, shapes: [...p.shapes, shape] })); return shape; }, [activeProject.shapes, updateActive]);
   const createProject = useCallback((name: string) => { const p = makeProject(name); setProjects((x) => [...x, p]); setActiveId(p.id); return p; }, []);

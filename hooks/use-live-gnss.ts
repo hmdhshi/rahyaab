@@ -13,6 +13,7 @@ import { computeDop } from "@/lib/gnss-quality";
 export type LiveCompass = {
   degrees: number;
   reference: "true_north" | "magnetic_north";
+  magneticDeclinationDegrees: number | null;
   calibration: 0 | 1 | 2 | 3;
 };
 
@@ -56,12 +57,15 @@ export function useLiveGnss(compassEnabled: boolean, satelliteEnabled: boolean) 
       const trueAvailable = Number.isFinite(heading.trueHeading) && heading.trueHeading >= 0;
       const reference: LiveCompass["reference"] = trueAvailable ? "true_north" : "magnetic_north";
       const value = trueAvailable ? heading.trueHeading : heading.magHeading;
+      const magneticDeclinationDegrees = trueAvailable && Number.isFinite(heading.magHeading) && heading.magHeading >= 0
+        ? ((heading.trueHeading - heading.magHeading + 540) % 360) - 180
+        : null;
       const calibration = Math.max(0, Math.min(3, Math.round(heading.accuracy))) as LiveCompass["calibration"];
       if (previousReference.current !== reference) headingHistory.current = [];
       previousReference.current = reference;
       headingHistory.current = [...headingHistory.current, normalizeDegrees(value)].slice(-5);
       const degrees = circularMean(headingHistory.current);
-      if (degrees != null) setCompass({ degrees, reference, calibration });
+      if (degrees != null) setCompass({ degrees, reference, magneticDeclinationDegrees, calibration });
       setCompassError(null);
     })
       .then((created) => {

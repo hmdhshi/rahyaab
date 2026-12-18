@@ -15,7 +15,10 @@ function isGeoPoint(value: unknown): value is GeoPoint {
     && typeof value.capturedAt === "string"
     && (value.source === "phone" || value.source === "manual")
     && (value.altitude == null || (typeof value.altitude === "number" && Number.isFinite(value.altitude)))
-    && (value.accuracy == null || (typeof value.accuracy === "number" && Number.isFinite(value.accuracy)));
+    && (value.accuracy == null || (typeof value.accuracy === "number" && Number.isFinite(value.accuracy)))
+    && (value.verticalAccuracy == null || (typeof value.verticalAccuracy === "number" && Number.isFinite(value.verticalAccuracy)))
+    && (value.speed == null || (typeof value.speed === "number" && Number.isFinite(value.speed)))
+    && (value.course == null || (typeof value.course === "number" && Number.isFinite(value.course)));
 }
 
 function isSurveyShape(value: unknown): value is SurveyShape {

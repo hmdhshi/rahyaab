@@ -18,14 +18,16 @@ function fixFromLocation(position: Location.LocationObject): CurrentFix {
     longitude: position.coords.longitude,
     altitude: position.coords.altitude,
     accuracy: position.coords.accuracy,
+    verticalAccuracy: position.coords.altitudeAccuracy,
     speed: position.coords.speed,
+    course: position.coords.heading != null && position.coords.heading >= 0 ? position.coords.heading : null,
     capturedAt: new Date(position.timestamp).toISOString(),
   };
 }
 
 export default function CaptureScreen() {
   const router = useRouter();
-  const { points, shapes, currentFix, setCurrentFix, addPoint, ready, storageError, ntripStatus } = useSurvey();
+  const { points, shapes, currentFix, setCurrentFix, addPoint, ready, storageError, ntripStatus, activeProject } = useSurvey();
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState(false);
   const [message, setMessage] = useState("");
@@ -196,9 +198,23 @@ export default function CaptureScreen() {
     <Card>
       <SectionTitle trailing={<Badge label={ntripLabel} tone={ntripStatus === "receiving" ? "good" : ntripStatus === "error" ? "warning" : "neutral"} icon="radio-outline" />}>جزئیات موقعیت و اتصال</SectionTitle>
       {[
+        ["نام پروژه", activeProject.name],
+        ["سیستم مختصات", "WGS84 جغرافیایی · EPSG:4326 (UTM بر اساس موقعیت)"],
+        ["گیرنده GNSS", currentFix ? "موقعیت داخلی Android · NMEA خام در دسترس نیست" : "—"],
         ["زمان برداشت", captureTime],
         ["عرض جغرافیایی", currentFix ? currentFix.latitude.toFixed(8) : "—"],
         ["طول جغرافیایی", currentFix ? currentFix.longitude.toFixed(8) : "—"],
+        ["Course گزارش‌شده", currentFix?.course == null ? "ناموجود" : `${currentFix.course.toFixed(1)}°`],
+        ["انحراف مغناطیسی", compass?.magneticDeclinationDegrees == null ? "ناموجود · جهت حقیقی حسگر ارائه نشده" : `${compass.magneticDeclinationDegrees.toFixed(1)}° (حقیقی − مغناطیسی)`],
+        ["سرعت", currentFix?.speed == null || currentFix.speed < 0 ? "ناموجود" : `${currentFix.speed.toFixed(2)} m/s`],
+        ["ارتفاع بیضوی h", currentFix?.altitude == null ? "ناموجود" : `${currentFix.altitude.toFixed(3)} m`],
+        ["دقت عمودی", currentFix?.verticalAccuracy == null ? "ناموجود" : `${currentFix.verticalAccuracy.toFixed(2)} m`],
+        ["ارتفاع ارتومتریک H", "ناموجود · تبدیل ژئوئید انجام نشده"],
+        ["تعریف ژئوئید", "گیرنده/مدل ژئوئید ارائه نمی‌شود"],
+        ["ارتفاع ژئوئید N", "ناموجود · مقدار صفر فرض نمی‌شود"],
+        ["سن NMEA", "از Android Location API ارائه نمی‌شود؛ زمان Fix بالا موجود است"],
+        ["کیفیت / RTK", currentFix ? "موقعیت سیستم Android · راه‌حل GNSS/RTK تأییدنشده" : "Fix دریافت نشده"],
+        ["دقت افقی", currentFix?.accuracy == null ? "ناموجود" : `${currentFix.accuracy.toFixed(2)} m`],
         ["وضعیت NTRIP", ntripLabel],
       ].map(([label, value]) => <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 8 }}>
         <Text style={[S.mono, { flex: 1, textAlign: "left", writingDirection: "ltr", fontSize: 13 }]}>{value}</Text>
