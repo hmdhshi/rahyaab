@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildDxf, buildReportHtml, buildTextExport, haversineMeters, isUTMDomainValid, polygonAreaSquareMeters, qualityNotices, shapeLength, toUTM, type GeoPoint } from "../lib/surveying";
 import { isStoredSurvey } from "../lib/survey-storage";
-import { buildGgaSentence, buildNtripRequest, parseNtripHandshake, validateNtripConfig, type NtripConfig } from "../lib/ntrip-protocol";
+import { buildGgaSentence, buildNtripRequest, decodeSourceTableResponse, parseNtripHandshake, parseNtripMountpoints, validateNtripConfig, type NtripConfig } from "../lib/ntrip-protocol";
 
 const point = (id: string, latitude: number, longitude: number, name = id): GeoPoint => ({ id, name, latitude, longitude, capturedAt: "2026-12-18T00:00:00.000Z", source: "manual", accuracy: null });
 
@@ -124,6 +124,16 @@ describe("NTRIP protocol helpers", () => {
     expect(parseNtripHandshake(response)).toMatchObject({ accepted: true, initialPayloadBytes: 3 });
     expect(parseNtripHandshake(new TextEncoder().encode("ICY 200 OK\r\nabc"))).toMatchObject({ accepted: true, initialPayloadBytes: 3 });
     expect(parseNtripHandshake(new TextEncoder().encode("HTTP/1.1 401 Unauthorized\r\n\r\n"))?.message).toContain("احراز هویت");
+  });
+
+  it("builds a legacy NTRIP v1 request and parses source-table mountpoints", () => {
+    const v1 = buildNtripRequest({ ...config, protocolVersion: "v1" });
+    expect(v1).toContain("GET /MOUNT1 HTTP/1.0");
+    expect(v1).not.toContain("Ntrip-Version: Ntrip/2.0");
+    const response = new TextEncoder().encode("SOURCETABLE 200 OK\r\nSTR;IRAN_RTCM3;Network;RTCM 3.2;1004(1),1005(10);2;GPS+GLO;IranNet;IRN;35.7;51.4;1;1;maker;none;B;N;9600\r\nENDSOURCETABLE\r\n");
+    const body = decodeSourceTableResponse(response);
+    expect(body).toContain("STR;IRAN_RTCM3");
+    expect(parseNtripMountpoints(body!)).toEqual([{ mountpoint: "IRAN_RTCM3", format: "RTCM 3.2", network: "IranNet", country: "IRN", latitude: 35.7, longitude: 51.4, requiresGga: true }]);
   });
 
   it("builds a checksum-valid GGA sentence from decimal coordinates", () => {

@@ -4,8 +4,8 @@ import * as SecureStore from "expo-secure-store";
 import { Ionicons } from "@expo/vector-icons";
 import { AppButton, Badge, C, Card, Page, S, SectionTitle, StorageNotice, TextField, ltrFieldStyle } from "@/components/survey-ui";
 import { useSurvey } from "@/components/survey-provider";
-import { connectNtrip, type NtripSession } from "@/lib/ntrip-client";
-import { validateNtripConfig, type NtripConfig } from "@/lib/ntrip-protocol";
+import { connectNtrip, fetchNtripSourceTable, type NtripSession, type NtripSourceTableSession } from "@/lib/ntrip-client";
+import { validateNtripConfig, type NtripConfig, type NtripMountpoint } from "@/lib/ntrip-protocol";
 
 const NTRIP_KEY = "rahyaab.ntrip.settings.v1";
 type Config = { host: string; port: string; mountpoint: string; username: string; password: string; sendGga: boolean; useTls: boolean; protocolVersion: "v1" | "v2" };
@@ -23,7 +23,10 @@ export default function ReceiverScreen() {
   const [connection, setConnection] = useState<ConnectionState>("idle");
   const [connectionMessage, setConnectionMessage] = useState("هنوز به caster وصل نشده‌اید.");
   const [receivedBytes, setReceivedBytes] = useState(0);
+  const [mountpoints, setMountpoints] = useState<NtripMountpoint[]>([]);
+  const [tableLoading, setTableLoading] = useState(false);
   const session = useRef<NtripSession | null>(null);
+  const tableSession = useRef<NtripSourceTableSession | null>(null);
   const update = (key: keyof Config, value: string | boolean) => setForm((current) => ({ ...current, [key]: value }));
 
   useEffect(() => {
@@ -33,7 +36,7 @@ export default function ReceiverScreen() {
       if (!active || !raw) return;
       try { setForm({ ...empty, ...(JSON.parse(raw) as Partial<Config>) }); setSaved(true); } catch { setMessage("تنظیم ذخیره‌شده قابل خواندن نیست؛ دوباره آن را وارد کنید."); }
     }).catch(() => { if (active) setMessage("خواندن تنظیم امن ممکن نشد؛ پس از بررسی Android دوباره تلاش کنید."); }).finally(() => { if (active) setLoaded(true); });
-    return () => { active = false; session.current?.disconnect(); };
+    return () => { active = false; session.current?.disconnect(); tableSession.current?.cancel(); };
   }, []);
 
   useEffect(() => {
@@ -79,6 +82,19 @@ export default function ReceiverScreen() {
     session.current.updateFix(currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude, altitude: currentFix.altitude } : null);
   };
 
+  const browseMountpoints = () => {
+    const config = asConfig();
+    const problem = validateNtripConfig(config, true);
+    if (problem) { setMessage(problem); return; }
+    setMessage("");
+    setMountpoints([]);
+    setTableLoading(true);
+    tableSession.current = fetchNtripSourceTable(config, {
+      onResult: (rows) => { setMountpoints(rows); setTableLoading(false); setMessage(`${rows.length} mountpoint از Sourcetable دریافت شد.`); },
+      onError: (error) => { setTableLoading(false); setMessage(error); },
+    });
+  };
+
   const disconnect = () => {
     session.current?.disconnect();
     session.current = null;
@@ -110,6 +126,13 @@ export default function ReceiverScreen() {
         <View style={{ flex: 1 }}><TextField label="درگاه TCP" value={form.port} onChangeText={(value) => update("port", value)} placeholder="2101" keyboardType="numeric" style={ltrFieldStyle} editable={!active} /></View>
         <View style={{ flex: 2 }}><TextField label="Mountpoint" value={form.mountpoint} onChangeText={(value) => update("mountpoint", value)} placeholder="MOUNT" autoCapitalize="characters" style={ltrFieldStyle} editable={!active} /></View>
       </View>
+      <AppButton label={tableLoading ? "در حال دریافت Sourcetable…" : "دریافت فهرست Mountpointها"} icon="list-outline" variant="secondary" disabled={active || tableLoading} onPress={browseMountpoints} />
+      {tableLoading ? <ActivityIndicator color={C.green} /> : null}
+      {mountpoints.map((item) => <View key={item.mountpoint} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, padding: 10, gap: 7 }}>
+        <View style={S.sectionRow}><Badge label={item.format} tone="neutral" /><Text style={[S.mono, { flex: 1 }]}>{item.mountpoint}</Text></View>
+        <Text style={S.small}>{[item.network, item.country, item.latitude !== null && item.longitude !== null ? `${item.latitude.toFixed(3)}, ${item.longitude.toFixed(3)}` : "", item.requiresGga ? "نیازمند GGA" : "GGA اختیاری"].filter(Boolean).join(" · ")}</Text>
+        <AppButton label={form.mountpoint === item.mountpoint ? "انتخاب شده" : "انتخاب این Mountpoint"} variant={form.mountpoint === item.mountpoint ? "primary" : "secondary"} disabled={active} onPress={() => update("mountpoint", item.mountpoint)} />
+      </View>)}
       <TextField label="نام کاربری" value={form.username} onChangeText={(value) => update("username", value)} placeholder="شناسهٔ سرویس" autoCapitalize="none" style={ltrFieldStyle} editable={!active} />
       <TextField label="گذرواژه" value={form.password} onChangeText={(value) => update("password", value)} placeholder="••••••••" secureTextEntry autoCapitalize="none" style={ltrFieldStyle} editable={!active} />
       <View style={[S.sectionRow, { backgroundColor: "#F5F6F1", borderRadius: 13, padding: 11 }]}>

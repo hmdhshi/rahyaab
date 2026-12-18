@@ -1,11 +1,51 @@
 import { Buffer } from "buffer";
 import TcpSocket from "react-native-tcp-socket";
-import { buildGgaSentence, buildNtripRequest, parseNtripHandshake, type NtripConfig } from "./ntrip-protocol";
+import { buildGgaSentence, buildNtripRequest, decodeSourceTableResponse, parseNtripHandshake, parseNtripMountpoints, type NtripConfig, type NtripMountpoint } from "./ntrip-protocol";
 
 type Fix = { latitude: number; longitude: number; altitude: number | null } | null;
 type Listener = { onState: (state: "connecting" | "receiving" | "closed" | "error", message: string) => void; onBytes: (count: number) => void };
 
 export type NtripSession = { disconnect: () => void; updateFix: (fix: Fix) => void };
+export type NtripSourceTableSession = { cancel: () => void };
+export type SourceTableListener = { onResult: (mountpoints: NtripMountpoint[]) => void; onError: (message: string) => void };
+
+export function fetchNtripSourceTable(config: NtripConfig, listener: SourceTableListener): NtripSourceTableSession {
+  const options = { host: config.host.trim().replace(/^\[|\]$/g, ""), port: config.port, connectTimeout: 15000, reuseAddress: true };
+  let socket: ReturnType<typeof TcpSocket.createConnection>;
+  const connected = () => socket.write(buildNtripRequest(config, true));
+  socket = config.useTls ? TcpSocket.connectTLS({ ...options, tlsCheckValidity: true }, connected) : TcpSocket.createConnection(options, connected);
+  let response = Buffer.alloc(0);
+  let settled = false;
+  const finish = (error?: string) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    if (error) listener.onError(error);
+    else {
+      const body = decodeSourceTableResponse(response);
+      if (body === null) listener.onError("پاسخ caster جدول Sourcetable معتبر نیست.");
+      else {
+        const mountpoints = parseNtripMountpoints(body);
+        if (mountpoints.length) listener.onResult(mountpoints);
+        else listener.onError("جدول دریافت شد، اما رکورد STR قابل انتخابی در آن نبود.");
+      }
+    }
+    socket.destroy();
+  };
+  const timer = setTimeout(() => finish("دریافت جدول mountpointها بیش از حد طول کشید."), 20000);
+  socket.on("data", (data) => {
+    response = Buffer.concat([response, Buffer.isBuffer(data) ? data : Buffer.from(data, "binary")]);
+    if (response.length > 2_000_000) { finish("حجم Sourcetable از حد مجاز ۲ مگابایت بیشتر شد."); return; }
+    const text = response.toString("latin1");
+    if (/\bENDSOURCETABLE\b/i.test(text)) finish();
+    else if (/^HTTP\/\d(?:\.\d)?\s+(401|403|404)\b/im.test(text)) finish("caster دسترسی به جدول را رد کرد؛ اعتبارنامه یا مجوز حساب را بررسی کنید.");
+  });
+  socket.on("error", (error) => finish(`خطای شبکه هنگام دریافت Sourcetable: ${error.message}`));
+  socket.on("close", () => { if (!settled) finish(); });
+  socket.setTimeout(20000);
+  socket.on("timeout", () => finish("اتصال به caster هنگام دریافت جدول timeout شد."));
+  return { cancel: () => { if (!settled) { settled = true; clearTimeout(timer); socket.destroy(); } } };
+}
 
 export function connectNtrip(config: NtripConfig, listener: Listener): NtripSession {
   const options = { host: config.host.trim().replace(/^\[|\]$/g, ""), port: config.port, connectTimeout: 15000, reuseAddress: true };

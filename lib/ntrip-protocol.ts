@@ -13,12 +13,12 @@ export type NtripConfig = {
 
 export type NtripMountpoint = { mountpoint: string; format: string; network: string; country: string; latitude: number | null; longitude: number | null; requiresGga: boolean };
 
-export function validateNtripConfig(config: NtripConfig): string | null {
+export function validateNtripConfig(config: NtripConfig, sourceTable = false): string | null {
   if (!config.host.trim()) return "نشانی یا IP کستر را وارد کنید.";
   if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) return "درگاه باید عددی بین ۱ و ۶۵۵۳۵ باشد.";
-  if (!config.mountpoint.trim()) return "نام mountpoint را وارد کنید.";
-  if (/[\s/\\?#]/.test(config.mountpoint.trim())) return "نام mountpoint نباید فاصله یا جداکنندهٔ مسیر داشته باشد.";
-  if (!config.username.trim()) return "نام کاربری سرویس را وارد کنید.";
+  if (!sourceTable && !config.mountpoint.trim()) return "نام mountpoint را وارد کنید.";
+  if (config.mountpoint.trim() && /[\s/\\?#]/.test(config.mountpoint.trim())) return "نام mountpoint نباید فاصله یا جداکنندهٔ مسیر داشته باشد.";
+  if (!sourceTable && !config.username.trim()) return "نام کاربری سرویس را وارد کنید.";
   return null;
 }
 
@@ -29,12 +29,14 @@ function toLatin1(value: string): string {
 export function buildNtripRequest(config: NtripConfig, sourceTable = false): string {
   const host = config.host.trim().replace(/^\[|\]$/g, "");
   const authority = host.includes(":") ? `[${host}]:${config.port}` : `${host}:${config.port}`;
-  const authorization = base64.encode(toLatin1(`${config.username}:${config.password}`));
+  const authorization = config.username ? `Authorization: Basic ${base64.encode(toLatin1(`${config.username}:${config.password}`))}` : "";
   const lines = [`GET ${sourceTable || !config.mountpoint.trim() ? "/" : `/${config.mountpoint.trim()}`} HTTP/${config.protocolVersion === "v1" ? "1.0" : "1.1"}`];
   if (config.protocolVersion === "v2") {
     lines.push(`Host: ${authority}`, "Ntrip-Version: Ntrip/2.0", "Accept: */*", "Connection: keep-alive");
   }
-  lines.push("User-Agent: NTRIP Rahyaab/1.0", `Authorization: Basic ${authorization}`, "", "");
+  lines.push("User-Agent: NTRIP Rahyaab/1.0");
+  if (authorization) lines.push(authorization);
+  lines.push("", "");
   return lines.join("\r\n");
 }
 
