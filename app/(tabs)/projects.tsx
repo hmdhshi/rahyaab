@@ -1,4 +1,5 @@
 import { useState } from "react";
+import * as DocumentPicker from "expo-document-picker";
 import { Alert, Modal, Platform, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as FileSystem from "expo-file-system/legacy";
@@ -30,13 +31,19 @@ async function saveAndShare(filename: string, content: string, mimeType: string)
 }
 
 export default function ProjectsScreen() {
-  const { points, shapes, removePoint, addPoint, ready, storageError } = useSurvey();
+  const { points, shapes, removePoint, addPoint, ready, storageError, projects, activeProject, createProject, renameProject, selectProject, deleteProject, exportProjectBackup, importProjectBackup } = useSurvey();
   const [showManual, setShowManual] = useState(false);
   const [name, setName] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showProjectModal, setShowProjectModal] = useState(false);
+  const [projectName, setProjectName] = useState("");
+
+  const saveBackup = async () => { try { await saveAndShare(`${activeProject.name.replace(/[^\p{L}\p{N}-]/gu, "-")}.rahyaab.json`, exportProjectBackup(), "application/json"); setNotice("پشتیبان پروژه آمادهٔ ذخیره یا ارسال است."); } catch { setNotice("ساخت پشتیبان پروژه ناموفق بود."); } };
+
+  const importBackup = async () => { try { const result = await DocumentPicker.getDocumentAsync({ type: ["application/json", "text/plain"], copyToCacheDirectory: true }); if (result.canceled || !result.assets[0]) return; const text = await FileSystem.readAsStringAsync(result.assets[0].uri, { encoding: FileSystem.EncodingType.UTF8 }); const name = importProjectBackup(text); setNotice(`پروژهٔ «${name}» وارد و فعال شد.`); } catch (error) { setNotice(error instanceof Error ? error.message : "واردکردن پشتیبان ناموفق بود."); } };
 
   const runExport = async (kind: "txt" | "dxf") => {
     setBusy(true);
@@ -91,12 +98,14 @@ export default function ProjectsScreen() {
     } catch { setNotice("مختصات قابل تبدیل به UTM نیست؛ بازهٔ عرض جغرافیایی را بررسی کنید."); }
   };
 
-  return <Page eyebrow="پروژهٔ محلی" title="نقاط و خروجی" subtitle="نقاط روی همین دستگاه نگهداری می‌شوند؛ فرستادن فایل فقط با انتخاب شما انجام می‌شود.">
+  return <Page eyebrow="پروژهٔ محلی" title="نقاط و خروجی" subtitle="پروژه‌ها جداگانه نگهداری می‌شوند؛ نسخهٔ پشتیبان را خودتان ذخیره یا ارسال کنید.">
     <StorageNotice message={storageError} />
     <Card style={{ backgroundColor: C.greenDeep, borderColor: C.greenDeep }}>
-      <SectionTitle trailing={<Ionicons name="folder-open-outline" size={19} color={C.lime} />}>برداشت جاری</SectionTitle>
+      <SectionTitle trailing={<Ionicons name="folder-open-outline" size={19} color={C.lime} />}>پروژهٔ فعال: {activeProject.name}</SectionTitle>
       <View style={S.sectionRow}><Text style={[S.mono, { color: C.lime }]}>{shapes.length} هندسه</Text><Text style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "900", writingDirection: "rtl" }}>{points.length} نقطه</Text></View>
       <Text style={{ color: "#C6D6CE", fontSize: 12, lineHeight: 18, textAlign: "right", writingDirection: "rtl" }}>TXT برای فهرست مختصات · DXF برای واردکردن به CAD · PDF برای گزارش قابل چاپ</Text>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}><AppButton label="پروژهٔ جدید" icon="add-outline" onPress={() => { setProjectName(""); setShowProjectModal(true); }} /><AppButton label="تغییر نام»" icon="create-outline" variant="secondary" onPress={() => { setProjectName(activeProject.name); setShowProjectModal(true); }} /><AppButton label="پشتیبان / اشتراک" icon="cloud-upload-outline" variant="secondary" onPress={() => { void saveBackup(); }} /><AppButton label="واردکردن پروژه" icon="cloud-download-outline" variant="secondary" onPress={() => { void importBackup(); }} /></View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>{projects.map((project) => <AppButton key={project.id} label={`${project.id === activeProject.id ? "✓ " : ""}${project.name}`} variant={project.id === activeProject.id ? "primary" : "secondary"} onPress={() => selectProject(project.id)} />)}</View>
     </Card>
 
     <Card>
@@ -128,6 +137,7 @@ export default function ProjectsScreen() {
       })}</View> : <View style={{ alignItems: "center", gap: 7, paddingVertical: 12 }}><Ionicons name="location-outline" size={30} color={C.green} /><Text style={S.body}>فهرست هنوز خالی است</Text><Text style={S.small}>از صفحهٔ برداشت موقعیت بگیرید یا یک مختصات WGS84 وارد کنید.</Text></View>}
     </Card>
 
+    <Modal visible={showProjectModal} animationType="slide" transparent onRequestClose={() => setShowProjectModal(false)}><View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(14,34,28,0.35)" }}><View style={{ backgroundColor: C.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 22, paddingBottom: 34, gap: 14 }}><Text style={S.sectionTitle}>مدیریت پروژه</Text><TextField label="نام پروژه" value={projectName} onChangeText={setProjectName} placeholder="نام برداشت" /><AppButton label="ایجاد پروژهٔ جداگانه" onPress={() => { createProject(projectName); setShowProjectModal(false); setNotice("پروژهٔ جدید ایجاد و فعال شد."); }} /><AppButton label="ذخیرهٔ نام برای پروژهٔ فعال" variant="secondary" onPress={() => { renameProject(activeProject.id, projectName); setShowProjectModal(false); setNotice("نام پروژه ویرایش شد."); }} /><AppButton label="حذف پروژهٔ فعال" variant="secondary" onPress={() => { if (deleteProject(activeProject.id)) setNotice("پروژه حذف شد."); else setNotice("آخرین پروژه را نمی‌توان حذف کرد."); setShowProjectModal(false); }} /></View></View></Modal>
     <Modal visible={showManual} animationType="slide" transparent onRequestClose={() => setShowManual(false)}>
       <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(14,34,28,0.35)" }}>
         <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 22, paddingBottom: 34, gap: 14 }}>

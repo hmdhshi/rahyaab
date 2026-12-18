@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import * as Location from "expo-location";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { AppButton, Badge, C, Card, Metric, Page, S, SectionTitle, StorageNotice } from "@/components/survey-ui";
 import { useSurvey, type CurrentFix } from "@/components/survey-provider";
@@ -19,22 +20,39 @@ function fixFromLocation(position: Location.LocationObject): CurrentFix {
 }
 
 export default function CaptureScreen() {
+  const router = useRouter();
   const { points, shapes, currentFix, setCurrentFix, addPoint, ready, storageError, ntripStatus } = useSurvey();
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState(false);
+  const [clock, setClock] = useState(0);
   const [message, setMessage] = useState("");
   const [locationPermissionReady, setLocationPermissionReady] = useState(false);
   const subscription = useRef<Location.LocationSubscription | null>(null);
   const { compass, compassError, satellites, satelliteEvent, satelliteState, dop } = useLiveGnss(locationPermissionReady, locationPermissionReady && watching);
 
   useEffect(() => () => subscription.current?.remove(), []);
+  useEffect(() => { const timer = setInterval(() => setClock(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  const startAutomaticWatch = useCallback(async () => {
+    if (subscription.current) return;
+    try {
+      subscription.current = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.High, distanceInterval: 1, timeInterval: 1000 },
+        (position) => {
+          const fix = fixFromLocation(position);
+          if (isUTMDomainValid(fix.latitude, fix.longitude)) setCurrentFix(fix);
+        },
+      );
+      setWatching(true);
+    } catch { /* explicit controls remain available if OS denies background sensor startup */ }
+  }, [setCurrentFix]);
+
   useEffect(() => {
     let mounted = true;
     void Location.getForegroundPermissionsAsync()
-      .then((permission) => { if (mounted && permission.status === "granted") setLocationPermissionReady(true); })
+      .then((permission) => { if (mounted && permission.status === "granted") { setLocationPermissionReady(true); void startAutomaticWatch(); } })
       .catch(() => undefined);
     return () => { mounted = false; };
-  }, []);
+  }, [startAutomaticWatch]);
 
   const captureOnce = useCallback(async () => {
     setBusy(true);
@@ -117,14 +135,14 @@ export default function CaptureScreen() {
   const notices = currentFix ? qualityNotices({ latitude: currentFix.latitude, longitude: currentFix.longitude, accuracy: currentFix.accuracy }, points) : [];
   const ntripLabel = ntripStatus === "receiving" ? "جریان دریافت می‌شود" : ntripStatus === "connecting" ? "در حال اتصال" : ntripStatus === "error" ? "خطای اتصال" : ntripStatus === "closed" ? "اتصال بسته است" : "اتصال برقرار نیست";
   const captureTime = currentFix && Number.isFinite(Date.parse(currentFix.capturedAt))
-    ? new Date(currentFix.capturedAt).toLocaleString("fa-IR")
+    ? `${new Date(currentFix.capturedAt).toLocaleString("fa-IR")} · ${Math.max(0, Math.floor((clock - Date.parse(currentFix.capturedAt)) / 1000))} ثانیه قبل`
     : "—";
 
   return <Page eyebrow="میز کار میدانی" title="برداشت" subtitle="مختصات روشن، وضعیت واقعی؛ بدون حدس‌زدن RTK.">
     <StorageNotice message={storageError} />
     <View style={S.cardDark}>
       <View style={S.sectionRow}>
-        <Badge label="RTK وصل نیست" tone="warning" icon="radio-outline" />
+        <Badge label={ntripStatus === "receiving" ? "NTRIP: داده می‌رسد · RTK نامشخص" : "RTK: تأیید نشده"} tone={ntripStatus === "receiving" ? "good" : "warning"} icon="radio-outline" />
         <View style={{ alignItems: "flex-end", gap: 4 }}>
           <Text style={{ color: "#C9D9D0", fontSize: 11, fontWeight: "700", writingDirection: "rtl" }}>وضعیت موقعیت دستگاه</Text>
           <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "800", writingDirection: "rtl" }}>{currentFix ? "موقعیت دریافت شد" : "منتظر دریافت موقعیت"}</Text>
@@ -140,6 +158,7 @@ export default function CaptureScreen() {
         </> : <>
           <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "700", textAlign: "right", writingDirection: "rtl" }}>مختصات پس از دریافت نمایش داده می‌شود</Text>
           <Text style={{ color: "#C9D9D0", fontSize: 12, lineHeight: 19, textAlign: "right", writingDirection: "rtl" }}>از مجوز موقعیت foreground استفاده می‌شود. این داده به‌تنهایی تصحیح RTK یا شمیم نیست.</Text>
+          <AppButton label="تنظیمات و اتصال NTRIP" icon="radio-outline" variant="secondary" onPress={() => router.push("/(tabs)/receiver")} />
         </>}
       </View>
       {currentFix ? <View style={{ flexDirection: "row", gap: 8 }}>
@@ -163,8 +182,8 @@ export default function CaptureScreen() {
       <SectionTitle trailing={<Badge label={ntripLabel} tone={ntripStatus === "receiving" ? "good" : ntripStatus === "error" ? "warning" : "neutral"} icon="radio-outline" />}>جزئیات موقعیت و اتصال</SectionTitle>
       {[
         ["زمان برداشت", captureTime],
-        ["عرض جغرافیایی", currentFix ? currentFix.latitude.toFixed(8) : "—"],
-        ["طول جغرافیایی", currentFix ? currentFix.longitude.toFixed(8) : "—"],
+        ["عرض جغرافیایی", currentFix ? currentFix.latitude.toFixed(4) : "—"],
+        ["طول جغرافیایی", currentFix ? currentFix.longitude.toFixed(4) : "—"],
         ["وضعیت NTRIP", ntripLabel],
       ].map(([label, value]) => <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 8 }}>
         <Text style={[S.mono, { flex: 1, textAlign: "left", writingDirection: "ltr", fontSize: 13 }]}>{value}</Text>
@@ -231,7 +250,7 @@ export default function CaptureScreen() {
     <View style={{ flexDirection: "row", gap: 10 }}>
       <Metric label="نقاط ثبت‌شده" value={String(points.length)} />
       <Metric label="هندسه‌ها" value={String(shapes.length)} />
-      <Metric label="وضعیت RTK" value="قطع" />
+      <Metric label="NTRIP" value={ntripStatus === "receiving" ? "دریافت" : "قطع"} />
     </View>
 
     <Card>

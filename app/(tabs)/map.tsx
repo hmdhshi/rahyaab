@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { AppButton, Badge, C, Card, Page, S, SectionTitle, StorageNotice } from "@/components/survey-ui";
 import { useSurvey } from "@/components/survey-provider";
 import { isUTMDomainValid, polygonAreaSquareMeters, shapeLength, toUTM } from "@/lib/surveying";
+import GoogleSurveyMap from "@/components/GoogleSurveyMap";
 
 const VW = 360;
 const VH = 250;
@@ -15,9 +16,11 @@ type ProjectedPoint = { id: string; name: string; easting: number; northing: num
 export default function MapScreen() {
   const { width: windowWidth } = useWindowDimensions();
   const width = Math.max(280, Math.min(windowWidth - 40, 520));
-  const { points, shapes, currentFix, createShape, storageError } = useSurvey();
+  const { points, shapes, currentFix, createShape, addPoint, storageError } = useSurvey();
   const [selected, setSelected] = useState<string[]>([]);
   const [message, setMessage] = useState("");
+  const [captureMode, setCaptureMode] = useState<"off" | "manual" | "polygon">("off");
+  const [draftIds, setDraftIds] = useState<string[]>([]);
 
   const plotted = useMemo(() => {
     const validPoints = points.filter((point) => isUTMDomainValid(point.latitude, point.longitude));
@@ -57,9 +60,38 @@ export default function MapScreen() {
     setSelected([]);
   };
 
+  const mapTap = (latitude: number, longitude: number) => {
+    if (captureMode === "off") return;
+    const point = addPoint({ latitude, longitude, altitude: null, accuracy: null, capturedAt: new Date().toISOString() }, undefined, "manual");
+    if (captureMode === "polygon") setDraftIds((ids) => [...ids, point.id]);
+    setMessage(`${point.name} به‌عنوان نقطهٔ دستی ثبت شد.`);
+  };
+  const savePolygon = () => {
+    if (draftIds.length < 3) { setMessage("برای ذخیرهٔ پلیگون حداقل سه نقطهٔ دستی لازم است."); return; }
+    const shape = createShape("polygon", draftIds);
+    if (!shape) { setMessage("ذخیرهٔ پلیگون ناموفق بود."); return; }
+    setMessage(`${shape.name} از ${shape.pointIds.length} نقطه ساخته شد.`);
+    setDraftIds([]);
+    setCaptureMode("off");
+  };
+  const mapCenter = currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude } : points[0] ? { latitude: points[0].latitude, longitude: points[0].longitude } : null;
+  const draftPoints = draftIds.map((id) => points.find((point) => point.id === id)).filter((point): point is NonNullable<typeof point> => Boolean(point)).map(({ id, name, latitude, longitude }) => ({ id, name, latitude, longitude }));
+
   const currentUtm = currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude) ? toUTM(currentFix.latitude, currentFix.longitude) : null;
-  return <Page eyebrow="نمای محلی UTM" title="نقشهٔ برداشت" subtitle="نقاط ذخیره‌شده و موقعیت جاری؛ نمایش شماتیک است و نقشهٔ زمینه ندارد.">
+  return <Page eyebrow="نمای محلی UTM" title="نقشهٔ برداشت" subtitle="نقشهٔ تعاملی برای ثبت دستی؛ نمایش شماتیک UTM نیز برای اندازه‌گیری‌های محلی حفظ شده است.">
     <StorageNotice message={storageError} />
+    <Card>
+      <SectionTitle trailing={<Badge label={captureMode === "polygon" ? `${draftIds.length} رأس در پیش‌نویس` : captureMode === "manual" ? "ثبت دستی فعال" : "ثبت غیرفعال"} tone={captureMode === "off" ? "neutral" : "good"} />}>نقشهٔ تعاملی</SectionTitle>
+      <GoogleSurveyMap initialCenter={mapCenter} points={points} draftPoints={draftPoints} draftIsPolygon={captureMode === "polygon"} drawMode={captureMode !== "off"} onMapTap={mapTap} onLoadError={setMessage} />
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flex: 1 }}><AppButton label={captureMode === "manual" ? "پایان ثبت دستی" : "ثبت نقطهٔ دستی"} icon="add-circle-outline" variant={captureMode === "manual" ? "primary" : "secondary"} onPress={() => setCaptureMode((mode) => mode === "manual" ? "off" : "manual")} /></View>
+        <View style={{ flex: 1 }}><AppButton label={captureMode === "polygon" ? "پایان رأس‌گیری" : "حالت پلیگون"} icon="shapes-outline" variant={captureMode === "polygon" ? "primary" : "secondary"} onPress={() => { setDraftIds([]); setCaptureMode((mode) => mode === "polygon" ? "off" : "polygon"); }} /></View>
+      </View>
+      {captureMode === "polygon" ? <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flex: 1 }}><AppButton label={`ذخیره پلیگون (${draftIds.length})`} icon="save-outline" onPress={savePolygon} /></View>
+        <View style={{ flex: 1 }}><AppButton label="پاک‌کردن پیش‌نویس" icon="trash-outline" variant="secondary" onPress={() => setDraftIds([])} /></View>
+      </View> : null}
+    </Card>
     <Card style={{ padding: 10, overflow: "hidden" }}>
       <View style={{ borderRadius: 17, overflow: "hidden", backgroundColor: "#EEF2EA" }}>
         <Svg width={width - 22} height={250} viewBox={`0 0 ${VW} ${VH}`}>

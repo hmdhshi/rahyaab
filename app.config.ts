@@ -56,6 +56,8 @@ const publicRuntime = {
     process.env.EXPO_PUBLIC_APP_ID ??
     "",
   apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "",
+  // This must be a browser-restricted key, never the server-side MANUS_API_KEY.
+  googleMapsBrowserKey: process.env.MANUS_API_BROWSER_KEY ?? "",
 };
 
 const config: ExpoConfig = {
