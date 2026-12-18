@@ -5,8 +5,12 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { AppButton, Badge, C, Card, Metric, Page, S, SectionTitle, StorageNotice } from "@/components/survey-ui";
 import { useSurvey, type CurrentFix } from "@/components/survey-provider";
+import GoogleSurveyMap from "@/components/GoogleSurveyMap";
 import { isUTMDomainValid, qualityNotices, toUTM } from "@/lib/surveying";
 import { useLiveGnss } from "@/hooks/use-live-gnss";
+
+const EMPTY_MAP_DRAFT: { id: string; name: string; latitude: number; longitude: number }[] = [];
+const ignoreMapTap = () => undefined;
 
 function fixFromLocation(position: Location.LocationObject): CurrentFix {
   return {
@@ -28,6 +32,13 @@ export default function CaptureScreen() {
   const [locationPermissionReady, setLocationPermissionReady] = useState(false);
   const subscription = useRef<Location.LocationSubscription | null>(null);
   const { compass, compassError, satellites, satelliteEvent, satelliteState, dop } = useLiveGnss(locationPermissionReady, locationPermissionReady && watching);
+  const latestPoint = points[points.length - 1] ?? null;
+  const captureMapCenter = currentFix
+    ? { latitude: currentFix.latitude, longitude: currentFix.longitude }
+    : latestPoint
+      ? { latitude: latestPoint.latitude, longitude: latestPoint.longitude }
+      : null;
+  const handleMapLoadError = useCallback((_error: string) => undefined, []);
 
   useEffect(() => () => subscription.current?.remove(), []);
   const startAutomaticWatch = useCallback(async () => {
@@ -175,6 +186,12 @@ export default function CaptureScreen() {
         </View>
       </View>
     </View>
+
+    <Card>
+      <SectionTitle trailing={<Badge label={`${points.length} نقطهٔ پروژه`} tone={points.length ? "good" : "neutral"} icon="map-outline" />}>نقشهٔ آنلاین برداشت</SectionTitle>
+      <Text style={S.small}>نقاط ذخیره‌شدهٔ همین پروژه روی Google Maps نشان داده می‌شوند؛ پس از «ثبت نقطه»، نشانگر تازه به‌روزرسانی و نقشه روی آن متمرکز می‌شود.</Text>
+      <GoogleSurveyMap initialCenter={captureMapCenter} focusPoint={latestPoint} points={points} draftPoints={EMPTY_MAP_DRAFT} draftIsPolygon={false} drawMode={false} onMapTap={ignoreMapTap} onLoadError={handleMapLoadError} />
+    </Card>
 
     <Card>
       <SectionTitle trailing={<Badge label={ntripLabel} tone={ntripStatus === "receiving" ? "good" : ntripStatus === "error" ? "warning" : "neutral"} icon="radio-outline" />}>جزئیات موقعیت و اتصال</SectionTitle>

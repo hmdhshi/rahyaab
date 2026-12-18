@@ -17,13 +17,13 @@
 
 ## اجزای فنی
 - اپ Expo Router / React Native / TypeScript موجود حفظ می‌شود.
-- مسیرهای تب: خانه/برداشت، نقشه، نقاط/خروجی، گیرنده و تنظیم NTRIP.
+- مسیرهای تب: خانه/برداشت (شامل نقشهٔ آنلاین پروژه و نقطهٔ ذخیره‌شدهٔ اخیر)، نقشه، نقاط/خروجی، گیرنده و تنظیم NTRIP.
 - `SurveyProvider` وضعیت پروژهٔ محلی (نقاط، هندسه‌ها و fix جاری) را نگه می‌دارد و با AsyncStorage پایدار می‌کند.
 - `lib/surveying.ts` توابع خالص تبدیل WGS84→UTM، فاصله، مساحت، ارزیابی کیفیت و serializerهای TXT/DXF/PDF HTML را فراهم می‌کند؛ این منطق مستقل از UI است.
 - Expo Location برای موقعیت پیش‌زمینهٔ سیستم‌عامل؛ Expo SecureStore برای تنظیمات NTRIP روی Android؛ Expo FileSystem/Sharing/Print برای تحویل خروجی.
 - داشبورد GPS از `Location.watchPositionAsync` برای fix/سرعت و `Location.watchHeadingAsync` برای heading قطب‌نما استفاده می‌کند؛ مسیر حرکت (course) با جهت دستگاه یکی نیست.
 - `modules/gnss-telemetry` یک Expo local native module محدود به Android است که `LocationManager.GnssStatus` را به UI می‌دهد؛ `lib/gnss-quality.ts` DOP را از ماهواره‌های `usedInFix` محاسبه می‌کند. Web/Expo Go یا دستگاه فاقد دادهٔ GNSS جزئیات را unavailable نشان می‌دهد؛ تغییر native برای استفاده نیازمند بیلد Android جدید است.
-- نقشهٔ نخست، نمای SVG آفلاین در فضای مختصات UTM است؛ به tile، اینترنت یا کلید نقشه وابسته نیست.
+- `GoogleSurveyMap` روی WebView بومی Google Maps JS را از پراکسی پلتفرم دریافت می‌کند؛ مبدأ WebView از نشانی API/پراکسی جداست. هم داشبورد برداشت و هم صفحهٔ نقشه از نقاط پروژهٔ فعال تغذیه می‌شوند؛ پس از ثبت نقطه، نشانگرها و مرکز دوربین به‌روزرسانی می‌شوند. نمای SVG آفلاین همچنان برای طرح محلی و اندازه‌گیری UTM موجود است و در وب/بدون تنظیمات Maps پیام جایگزین روشن نمایش داده می‌شود.
 - سرور/API و دیتابیس آمادهٔ starter فقط در پروژه باقی می‌مانند؛ این محصول محلی است و برای برداشت/تنظیمات به backend احتیاج ندارد.
 
 ## گیرندهٔ خارجی و NTRIP
