@@ -107,7 +107,7 @@ describe("persisted survey validation", () => {
 });
 
 describe("NTRIP protocol helpers", () => {
-  const config: NtripConfig = { host: "caster.example", port: 2101, mountpoint: "MOUNT1", username: "user", password: "pass", sendGga: true, useTls: false };
+  const config: NtripConfig = { host: "caster.example", port: 2101, mountpoint: "MOUNT1", username: "user", password: "pass", sendGga: true, useTls: false, protocolVersion: "v2" };
 
   it("validates caster settings and builds an authenticated NTRIP request", () => {
     expect(validateNtripConfig(config)).toBeNull();

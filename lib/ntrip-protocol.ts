@@ -8,7 +8,10 @@ export type NtripConfig = {
   password: string;
   sendGga: boolean;
   useTls: boolean;
+  protocolVersion: "v1" | "v2";
 };
+
+export type NtripMountpoint = { mountpoint: string; format: string; network: string; country: string; latitude: number | null; longitude: number | null; requiresGga: boolean };
 
 export function validateNtripConfig(config: NtripConfig): string | null {
   if (!config.host.trim()) return "نشانی یا IP کستر را وارد کنید.";
@@ -23,21 +26,38 @@ function toLatin1(value: string): string {
   return encodeURIComponent(value).replace(/%([0-9A-F]{2})/g, (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
 }
 
-export function buildNtripRequest(config: NtripConfig): string {
+export function buildNtripRequest(config: NtripConfig, sourceTable = false): string {
   const host = config.host.trim().replace(/^\[|\]$/g, "");
   const authority = host.includes(":") ? `[${host}]:${config.port}` : `${host}:${config.port}`;
   const authorization = base64.encode(toLatin1(`${config.username}:${config.password}`));
-  return [
-    `GET /${config.mountpoint.trim()} HTTP/1.1`,
-    `Host: ${authority}`,
-    "Ntrip-Version: Ntrip/2.0",
-    "User-Agent: NTRIP Rahyaab/1.0",
-    "Accept: */*",
-    "Connection: keep-alive",
-    `Authorization: Basic ${authorization}`,
-    "",
-    "",
-  ].join("\r\n");
+  const lines = [`GET ${sourceTable || !config.mountpoint.trim() ? "/" : `/${config.mountpoint.trim()}`} HTTP/${config.protocolVersion === "v1" ? "1.0" : "1.1"}`];
+  if (config.protocolVersion === "v2") {
+    lines.push(`Host: ${authority}`, "Ntrip-Version: Ntrip/2.0", "Accept: */*", "Connection: keep-alive");
+  }
+  lines.push("User-Agent: NTRIP Rahyaab/1.0", `Authorization: Basic ${authorization}`, "", "");
+  return lines.join("\r\n");
+}
+
+export function parseNtripMountpoints(body: string): NtripMountpoint[] {
+  return body.split(/\r?\n/).flatMap((line) => {
+    if (!line.startsWith("STR;")) return [];
+    const fields = line.split(";");
+    const numberOrNull = (value: string | undefined) => value && Number.isFinite(Number(value)) ? Number(value) : null;
+    const mountpoint = fields[1]?.trim();
+    if (!mountpoint) return [];
+    return [{ mountpoint, format: fields[3] || "نامشخص", network: fields[7] || "", country: fields[8] || "", latitude: numberOrNull(fields[9]), longitude: numberOrNull(fields[10]), requiresGga: fields[11] === "1" }];
+  });
+}
+
+export function decodeSourceTableResponse(bytes: Uint8Array): string | null {
+  const text = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+  const icy = text.match(/^SOURCETABLE\s+200[^\r\n]*\r?\n/i);
+  if (icy) return text.slice(icy[0].length);
+  const headerEnd = text.indexOf("\r\n\r\n");
+  if (headerEnd < 0) return null;
+  const status = text.slice(0, text.indexOf("\r\n"));
+  if (!/^HTTP\/\d(?:\.\d)?\s+200\b/i.test(status)) return null;
+  return text.slice(headerEnd + 4);
 }
 
 export type NtripHandshake = { accepted: boolean; message: string; headerBytes: number; initialPayloadBytes: number };

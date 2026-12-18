@@ -8,8 +8,8 @@ import { connectNtrip, type NtripSession } from "@/lib/ntrip-client";
 import { validateNtripConfig, type NtripConfig } from "@/lib/ntrip-protocol";
 
 const NTRIP_KEY = "rahyaab.ntrip.settings.v1";
-type Config = { host: string; port: string; mountpoint: string; username: string; password: string; sendGga: boolean; useTls: boolean };
-const empty: Config = { host: "", port: "2101", mountpoint: "", username: "", password: "", sendGga: false, useTls: false };
+type Config = { host: string; port: string; mountpoint: string; username: string; password: string; sendGga: boolean; useTls: boolean; protocolVersion: "v1" | "v2" };
+const empty: Config = { host: "", port: "2101", mountpoint: "", username: "", password: "", sendGga: false, useTls: false, protocolVersion: "v2" };
 const constellations = ["GPS", "GLONASS", "Galileo", "BeiDou", "QZSS", "NavIC"];
 type ConnectionState = "idle" | "connecting" | "receiving" | "closed" | "error";
 
@@ -40,7 +40,7 @@ export default function ReceiverScreen() {
     session.current?.updateFix(currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude, altitude: currentFix.altitude } : null);
   }, [currentFix]);
 
-  const asConfig = (): NtripConfig => ({ host: form.host.trim(), port: Number(form.port), mountpoint: form.mountpoint.trim(), username: form.username.trim(), password: form.password, sendGga: form.sendGga, useTls: form.useTls });
+  const asConfig = (): NtripConfig => ({ host: form.host.trim(), port: Number(form.port), mountpoint: form.mountpoint.trim(), username: form.username.trim(), password: form.password, sendGga: form.sendGga, useTls: form.useTls, protocolVersion: form.protocolVersion ?? "v2" });
 
   const save = async () => {
     setMessage("");
@@ -101,6 +101,10 @@ export default function ReceiverScreen() {
     <Card>
       <SectionTitle trailing={<Ionicons name="radio-outline" size={19} color={C.green} />}>پارامترهای NTRIP / شمیم</SectionTitle>
       <Text style={S.small}>IP یا نام میزبان، درگاه، mountpoint و اعتبارنامه را از اپراتور حساب مجاز بگیرید. پورت رایج 2101 است، اما تنظیم سرویس شما ملاک است.</Text>
+      <View style={S.sectionRow}>
+        <AppButton label={`NTRIP ${form.protocolVersion === "v1" ? "1.0" : "2.0"}`} variant="secondary" disabled={active} onPress={() => update("protocolVersion", form.protocolVersion === "v1" ? "v2" : "v1")} />
+        <Text style={[S.small, { flex: 1 }]}>نسخهٔ پروتکل caster؛ پیش‌فرض 2.0، برای caster قدیمی 1.0 را امتحان کنید.</Text>
+      </View>
       <TextField label="IP یا نام میزبان کستر" value={form.host} onChangeText={(value) => update("host", value)} placeholder="192.0.2.10 یا caster.example.ir" autoCapitalize="none" style={ltrFieldStyle} editable={!active} />
       <View style={{ flexDirection: "row", gap: 10 }}>
         <View style={{ flex: 1 }}><TextField label="درگاه TCP" value={form.port} onChangeText={(value) => update("port", value)} placeholder="2101" keyboardType="numeric" style={ltrFieldStyle} editable={!active} /></View>
