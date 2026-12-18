@@ -1,4 +1,4 @@
-name: Android debug build
+name: Android standalone build
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ env:
 
 jobs:
   android-debug:
-    name: Prebuild and compile Android APK
+    name: Prebuild and compile standalone Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -42,14 +42,40 @@ jobs:
       - name: Generate Android project
         run: pnpm exec expo prebuild --platform android --no-install --non-interactive
 
-      - name: Compile debug APK
+      - name: Compile standalone release APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleRelease
 
-      - name: Upload debug APK
+      - name: Verify JS bundle and sign installable APK
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          unsigned_apk="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$unsigned_apk"
+          unzip -l "$unsigned_apk" | grep -q 'assets/index.android.bundle' || {
+            echo "Release APK does not contain the embedded JavaScript bundle." >&2
+            exit 1
+          }
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/rahyaab-ci-debug.keystore" \
+            -storepass android -alias androiddebugkey -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$apksigner"
+          "$apksigner" sign \
+            --ks "$RUNNER_TEMP/rahyaab-ci-debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out app/build/outputs/apk/release/rahyaab-standalone.apk \
+            "$unsigned_apk"
+          "$apksigner" verify app/build/outputs/apk/release/rahyaab-standalone.apk
+
+      - name: Upload standalone APK
         uses: actions/upload-artifact@v4
         with:
-          name: rahyaab-android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: rahyaab-android-standalone
+          path: android/app/build/outputs/apk/release/rahyaab-standalone.apk
           if-no-files-found: error
           retention-days: 14
