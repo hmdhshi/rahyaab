@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildDxf, buildReportHtml, buildTextExport, haversineMeters, isUTMDomainValid, polygonAreaSquareMeters, qualityNotices, shapeLength, toUTM, type GeoPoint } from "../lib/surveying";
 import { isStoredSurvey } from "../lib/survey-storage";
 import { buildGgaSentence, buildNtripRequest, decodeSourceTableResponse, parseNtripHandshake, parseNtripMountpoints, validateNtripConfig, type NtripConfig } from "../lib/ntrip-protocol";
+import { migrateNtripProfileStore, serializeNtripProfileStore } from "../lib/ntrip-profiles";
 
 const point = (id: string, latitude: number, longitude: number, name = id): GeoPoint => ({ id, name, latitude, longitude, capturedAt: "2026-12-18T00:00:00.000Z", source: "manual", accuracy: null });
 
@@ -125,6 +126,29 @@ describe("persisted survey validation", () => {
 
 describe("NTRIP protocol helpers", () => {
   const config: NtripConfig = { host: "caster.example", port: 2101, mountpoint: "MOUNT1", username: "user", password: "pass", sendGga: true, useTls: false, protocolVersion: "v2" };
+
+  it("migrates the legacy single secure config and round-trips multiple profiles", () => {
+    const legacy = migrateNtripProfileStore(JSON.stringify(config));
+    expect(legacy).toMatchObject({ version: 2, selectedId: "legacy-default", profiles: [{ name: "پروفایل واردشده", config }] });
+    const legacyTextPort = migrateNtripProfileStore(JSON.stringify({ ...config, port: "2101" }));
+    expect(legacyTextPort?.profiles[0]?.config.port).toBe(2101);
+    const store = {
+      version: 2 as const,
+      selectedId: "office",
+      profiles: [
+        { id: "field", name: "میدانی", config },
+        { id: "office", name: "دفتر", config: { ...config, host: "office.example", password: "secret-2" } },
+      ],
+    };
+    expect(migrateNtripProfileStore(serializeNtripProfileStore(store))).toEqual(store);
+  });
+
+  it("rejects malformed profile records and recovers an invalid selected id", () => {
+    const serialized = JSON.stringify({ version: 2, selectedId: "missing", profiles: [null, { id: "good", name: "  good  ", config }] });
+    expect(migrateNtripProfileStore(serialized)).toMatchObject({ selectedId: "good", profiles: [{ id: "good", name: "good" }] });
+    expect(migrateNtripProfileStore("not-json")).toBeNull();
+    expect(migrateNtripProfileStore(null)).toBeNull();
+  });
 
   it("validates caster settings and builds an authenticated NTRIP request", () => {
     expect(validateNtripConfig(config)).toBeNull();

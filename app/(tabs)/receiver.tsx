@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Text, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { Ionicons } from "@expo/vector-icons";
 import { AppButton, Badge, C, Card, Page, S, SectionTitle, StorageNotice, TextField, ltrFieldStyle } from "@/components/survey-ui";
 import { useSurvey, type NtripStatus } from "@/components/survey-provider";
 import { connectNtrip, fetchNtripSourceTable, type NtripSession, type NtripSourceTableSession } from "@/lib/ntrip-client";
 import { validateNtripConfig, type NtripConfig, type NtripMountpoint } from "@/lib/ntrip-protocol";
+import { migrateNtripProfileStore, serializeNtripProfileStore, type NtripProfile } from "@/lib/ntrip-profiles";
+import { addUsbPermissionListener, isGnssTelemetryAvailable, listUsbDevices, pairBluetooth, requestRadioPermissions, requestUsbPermission, scanBluetooth, type RadioDevice } from "@/modules/gnss-telemetry";
 
 const NTRIP_KEY = "rahyaab.ntrip.settings.v1";
-type Config = { host: string; port: string; mountpoint: string; username: string; password: string; sendGga: boolean; useTls: boolean; protocolVersion: "v1" | "v2" };
-const empty: Config = { host: "", port: "2101", mountpoint: "", username: "", password: "", sendGga: false, useTls: false, protocolVersion: "v2" };
+const NTRIP_PROFILES_KEY = "rahyaab.ntrip.profiles.v2";
+type Config = NtripConfig;
+const empty: Config = { host: "", port: 2101, mountpoint: "", username: "", password: "", sendGga: false, useTls: false, protocolVersion: "v2" };
 const constellations = ["GPS", "GLONASS", "Galileo", "BeiDou", "QZSS", "NavIC"];
 type ConnectionState = NtripStatus;
 
@@ -17,6 +20,9 @@ export default function ReceiverScreen() {
   const { storageError, currentFix, setNtripStatus } = useSurvey();
   const [form, setForm] = useState<Config>(empty);
   const [loaded, setLoaded] = useState(Platform.OS === "web");
+  const [profiles, setProfiles] = useState<NtripProfile[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [profileName, setProfileName] = useState("");
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,17 +31,41 @@ export default function ReceiverScreen() {
   const [receivedBytes, setReceivedBytes] = useState(0);
   const [mountpoints, setMountpoints] = useState<NtripMountpoint[]>([]);
   const [tableLoading, setTableLoading] = useState(false);
+  const [radioBusy, setRadioBusy] = useState(false);
+  const [radioMessage, setRadioMessage] = useState("");
+  const [radioDevices, setRadioDevices] = useState<RadioDevice[]>([]);
+  const [usbDevices, setUsbDevices] = useState<RadioDevice[]>([]);
   const session = useRef<NtripSession | null>(null);
   const tableSession = useRef<NtripSourceTableSession | null>(null);
-  const update = (key: keyof Config, value: string | boolean) => setForm((current) => ({ ...current, [key]: value }));
+  const update = (key: keyof Config, value: string | boolean | number) => setForm((current) => ({ ...current, [key]: value }));
 
   useEffect(() => {
     let active = true;
     if (Platform.OS === "web") return () => { active = false; };
-    SecureStore.getItemAsync(NTRIP_KEY).then((raw) => {
-      if (!active || !raw) return;
-      try { setForm({ ...empty, ...(JSON.parse(raw) as Partial<Config>) }); setSaved(true); } catch { setMessage("تنظیم ذخیره‌شده قابل خواندن نیست؛ دوباره آن را وارد کنید."); }
-    }).catch(() => { if (active) setMessage("خواندن تنظیم امن ممکن نشد؛ پس از بررسی Android دوباره تلاش کنید."); }).finally(() => { if (active) setLoaded(true); });
+    (async () => {
+      try {
+        const currentRaw = await SecureStore.getItemAsync(NTRIP_PROFILES_KEY);
+        const legacyRaw = currentRaw ? null : await SecureStore.getItemAsync(NTRIP_KEY);
+        const store = migrateNtripProfileStore(currentRaw ?? legacyRaw);
+        if (!active) return;
+        if (store) {
+          setProfiles(store.profiles);
+          setSelectedId(store.selectedId);
+          const selected = store.profiles.find((item) => item.id === store.selectedId) ?? store.profiles[0]!;
+          setForm(selected.config);
+          setProfileName(selected.name);
+          setSaved(true);
+          if (!currentRaw && legacyRaw) {
+            await SecureStore.setItemAsync(NTRIP_PROFILES_KEY, serializeNtripProfileStore(store));
+            await SecureStore.deleteItemAsync(NTRIP_KEY);
+          }
+        } else if (legacyRaw) {
+          setMessage("تنظیم ذخیره‌شده قابل خواندن نبود؛ پیکربندی را دوباره وارد و ذخیره کنید.");
+        }
+      } catch {
+        if (active) setMessage("خواندن تنظیم امن ممکن نشد؛ پس از بررسی Android دوباره تلاش کنید.");
+      } finally { if (active) setLoaded(true); }
+    })();
     return () => { active = false; session.current?.disconnect(); tableSession.current?.cancel(); setNtripStatus("closed"); };
   }, [setNtripStatus]);
 
@@ -43,27 +73,90 @@ export default function ReceiverScreen() {
     session.current?.updateFix(currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude, altitude: currentFix.altitude } : null);
   }, [currentFix]);
 
-  const asConfig = (): NtripConfig => ({ host: form.host.trim(), port: Number(form.port), mountpoint: form.mountpoint.trim(), username: form.username.trim(), password: form.password, sendGga: form.sendGga, useTls: form.useTls, protocolVersion: form.protocolVersion ?? "v2" });
+  useEffect(() => {
+    const listener = addUsbPermissionListener((event) => {
+      setUsbDevices((current) => current.map((device) => device.id === event.deviceId ? { ...device, hasPermission: event.granted } : device));
+      setRadioMessage(event.granted ? "مجوز USB داده شد؛ هنوز پروتکل خواندن GNSS/RTCM تعریف نشده است." : "مجوز USB برای این دستگاه داده نشد.");
+    });
+    return () => listener?.remove();
+  }, []);
+
+  const asConfig = (): Config => ({ ...form, host: form.host.trim(), port: Number(form.port), mountpoint: form.mountpoint.trim(), username: form.username.trim() });
+
+  const persistProfiles = async (next: NtripProfile[], nextSelectedId: string) => {
+    if (Platform.OS === "web") return;
+    if (!(await SecureStore.isAvailableAsync())) throw new Error("SecureStore روی این دستگاه در دسترس نیست.");
+    await SecureStore.setItemAsync(NTRIP_PROFILES_KEY, serializeNtripProfileStore({ version: 2, selectedId: nextSelectedId, profiles: next }));
+    await SecureStore.deleteItemAsync(NTRIP_KEY).catch(() => undefined);
+  };
 
   const save = async () => {
     setMessage("");
     const config = asConfig();
     const problem = validateNtripConfig(config);
     if (problem) { setMessage(problem); return; }
+    const name = profileName.trim();
+    if (!name) { setMessage("برای این پیکربندی یک نام انتخاب کنید."); return; }
     setBusy(true);
     try {
-      if (Platform.OS === "web") {
-        setSaved(true);
-        setMessage("پیکربندی فقط در همین پیش‌نمایش موقت است؛ رمز را در وب ذخیره نکنید.");
-      } else {
-        if (!(await SecureStore.isAvailableAsync())) throw new Error("SecureStore روی این دستگاه در دسترس نیست.");
-        await SecureStore.setItemAsync(NTRIP_KEY, JSON.stringify(form));
-        setSaved(true);
-        setMessage("تنظیمات caster با موفقیت در مخزن امن Android ذخیره شد.");
-      }
+      const id = selectedId || `ntrip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const exists = profiles.some((item) => item.id === id);
+      if (!exists && profiles.length >= 20) throw new Error("حداکثر ۲۰ پروفایل NTRIP قابل نگهداری است.");
+      const profile = { id, name: name.slice(0, 48), config };
+      const next = exists ? profiles.map((item) => item.id === id ? profile : item) : [...profiles, profile];
+      await persistProfiles(next, id);
+      setProfiles(next);
+      setSelectedId(id);
+      setForm(config);
+      setProfileName(profile.name);
+      setSaved(true);
+      setMessage(Platform.OS === "web" ? "پروفایل فقط در همین پیش‌نمایش موقت است؛ رمز را در وب وارد نکنید." : "پروفایل و گذرواژه با SecureStore این دستگاه ذخیره شد.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "ذخیرهٔ تنظیمات ناموفق بود.");
+      setMessage(error instanceof Error ? error.message : "ذخیرهٔ پروفایل ناموفق بود.");
     } finally { setBusy(false); }
+  };
+
+  const selectProfile = async (profile: NtripProfile) => {
+    if (active) return;
+    setForm(profile.config);
+    setProfileName(profile.name);
+    setSelectedId(profile.id);
+    setSaved(true);
+    setMountpoints([]);
+    if (Platform.OS !== "web") {
+      try { await persistProfiles(profiles, profile.id); } catch { setMessage("انتخاب شد، اما ذخیرهٔ پروفایل فعال ناموفق بود."); }
+    }
+    setMessage(`پروفایل «${profile.name}» انتخاب شد.`);
+  };
+
+  const createProfile = () => {
+    if (active) return;
+    setForm(empty);
+    setProfileName("");
+    setSelectedId("");
+    setSaved(false);
+    setMountpoints([]);
+    setMessage("پیکربندی تازه را وارد کنید و با نام دلخواه ذخیره کنید.");
+  };
+
+  const deleteProfile = (profile: NtripProfile) => {
+    const remove = async () => {
+      if (profiles.length <= 1) { setMessage("برای جلوگیری از حذف همهٔ تنظیمات، دست‌کم یک پروفایل باید باقی بماند."); return; }
+      const next = profiles.filter((item) => item.id !== profile.id);
+      const nextSelected = selectedId === profile.id ? next[0]!.id : selectedId;
+      try {
+        await persistProfiles(next, nextSelected);
+        setProfiles(next);
+        if (selectedId === profile.id) {
+          const selected = next.find((item) => item.id === nextSelected)!;
+          setSelectedId(selected.id); setForm(selected.config); setProfileName(selected.name); setSaved(true);
+        }
+        setMessage(`پروفایل «${profile.name}» حذف شد.`);
+      } catch { setMessage("حذف امن پروفایل ناموفق بود."); }
+    };
+    if (Platform.OS === "web") {
+      if (globalThis.confirm?.(`پروفایل «${profile.name}» حذف شود؟`)) void remove();
+    } else Alert.alert("حذف پروفایل", `«${profile.name}» حذف شود؟`, [{ text: "انصراف", style: "cancel" }, { text: "حذف", style: "destructive", onPress: () => { void remove(); } }]);
   };
 
   const startConnection = () => {
@@ -71,10 +164,7 @@ export default function ReceiverScreen() {
     const problem = validateNtripConfig(config);
     if (problem) { setMessage(problem); return; }
     if (config.sendGga && !currentFix) { setMessage("برای mountpointهای VRS که به GGA نیاز دارند، ابتدا از صفحهٔ برداشت موقعیت بگیرید."); return; }
-    setMessage("");
-    setReceivedBytes(0);
-    setConnection("connecting");
-    setNtripStatus("connecting");
+    setMessage(""); setReceivedBytes(0); setConnection("connecting"); setNtripStatus("connecting");
     setConnectionMessage("در حال اتصال TCP و مذاکره با mountpoint…");
     session.current = connectNtrip(config, {
       onState: (state, detail) => { setConnection(state); setNtripStatus(state); setConnectionMessage(detail); },
@@ -87,9 +177,7 @@ export default function ReceiverScreen() {
     const config = asConfig();
     const problem = validateNtripConfig(config, true);
     if (problem) { setMessage(problem); return; }
-    setMessage("");
-    setMountpoints([]);
-    setTableLoading(true);
+    setMessage(""); setMountpoints([]); setTableLoading(true);
     tableSession.current = fetchNtripSourceTable(config, {
       onResult: (rows) => { setMountpoints(rows); setTableLoading(false); setMessage(`${rows.length} mountpoint از Sourcetable دریافت شد.`); },
       onError: (error) => { setTableLoading(false); setMessage(error); },
@@ -97,17 +185,39 @@ export default function ReceiverScreen() {
   };
 
   const disconnect = () => {
-    session.current?.disconnect();
-    session.current = null;
-    setConnection("closed");
-    setNtripStatus("closed");
-    setConnectionMessage("اتصال به درخواست شما بسته شد.");
+    session.current?.disconnect(); session.current = null; setConnection("closed"); setNtripStatus("closed"); setConnectionMessage("اتصال به درخواست شما بسته شد.");
   };
+
+  const scanRadio = async () => {
+    if (Platform.OS !== "android" || !isGnssTelemetryAvailable) {
+      setRadioMessage("اسکن رادیویی به APK Android بومیِ دارای ماژول نیاز دارد؛ وب و Expo Go پشتیبانی نمی‌شوند.");
+      return;
+    }
+    setRadioBusy(true); setRadioMessage("در حال درخواست مجوز و اسکن Bluetooth تا ۸ ثانیه…");
+    try {
+      await requestRadioPermissions();
+      const devices = await scanBluetooth();
+      setRadioDevices(devices);
+      setRadioMessage(devices.length ? `${devices.length} دستگاه Bluetooth پیدا شد. جفت‌سازی Classic با تأیید پنجرهٔ سیستم انجام می‌شود.` : "دستگاهی پیدا نشد؛ Bluetooth را روشن و گیرنده را در حالت قابل‌کشف قرار دهید.");
+    } catch (error) { setRadioMessage(error instanceof Error ? error.message : "اسکن Bluetooth ناموفق بود."); }
+    finally { setRadioBusy(false); }
+  };
+
+  const loadUsb = async () => {
+    if (Platform.OS !== "android" || !isGnssTelemetryAvailable) { setRadioMessage("USB Host فقط در APK Android بومی قابل بررسی است."); return; }
+    setRadioBusy(true);
+    try {
+      const devices = await listUsbDevices(); setUsbDevices(devices);
+      setRadioMessage(devices.length ? `${devices.length} دستگاه USB متصل شناسایی شد.` : "دستگاه USB پیدا نشد؛ گیرنده را با کابل داده و OTG وصل کنید.");
+    } catch (error) { setRadioMessage(error instanceof Error ? error.message : "خواندن فهرست USB ناموفق بود."); }
+    finally { setRadioBusy(false); }
+  };
+
   const active = connection === "connecting" || connection === "receiving";
   const statusLabel = connection === "receiving" ? "جریان دریافت می‌شود" : connection === "connecting" ? "در حال اتصال" : connection === "error" ? "خطای اتصال" : connection === "closed" ? "اتصال بسته است" : "اتصال برقرار نیست";
   const statusTone = connection === "receiving" ? "good" : connection === "error" ? "warning" : "neutral";
 
-  return <Page eyebrow="GNSS و تصحیحات" title="گیرنده و NTRIP" subtitle="اتصال به caster و دریافت جریان؛ تزریق RTCM به گیرنده نیازمند adapter جداگانه است.">
+  return <Page eyebrow="GNSS و تصحیحات" title="گیرنده و NTRIP" subtitle="مدیریت چند اتصال caster و شناسایی transport جانبی؛ پشتیبانی از پروتکل دادهٔ هر گیرنده نیازمند driver اختصاصی است.">
     <StorageNotice message={storageError} />
     <Card style={{ backgroundColor: C.greenDeep, borderColor: C.greenDeep }}>
       <View style={S.sectionRow}><Badge label={statusLabel} tone={statusTone} icon="radio-outline" /><Ionicons name="hardware-chip-outline" size={23} color={C.lime} /></View>
@@ -117,35 +227,46 @@ export default function ReceiverScreen() {
     </Card>
 
     <Card>
-      <SectionTitle trailing={<Badge label="گیرندهٔ بیرونی هنوز متصل نیست" tone="warning" />}>منبع GNSS و اتصال جانبی</SectionTitle>
-      <View style={{ borderRadius: 13, backgroundColor: C.greenDeep, padding: 12, gap: 5 }}>
-        <View style={S.sectionRow}><Badge label="منبع فعلی: GPS گوشی" tone="good" icon="phone-portrait-outline" /><Ionicons name="navigate-circle-outline" size={21} color={C.lime} /></View>
-        <Text style={{ color: "#FFFFFF", textAlign: "right", writingDirection: "rtl", fontWeight: "800" }}>مختصات داشبورد از GNSS داخلی Android می‌آید.</Text>
-        <Text style={{ color: "#C9D9D0", textAlign: "right", writingDirection: "rtl", fontSize: 12, lineHeight: 18 }}>برای گیرندهٔ چندفرکانسهٔ بیرونی هنوز پروتکل/درایور و تزریق RTCM در این نسخه پیاده نشده؛ اتصال یا RTK Fix را جعل نمی‌کنیم.</Text>
+      <SectionTitle trailing={<Badge label="منبع GNSS: گوشی" tone="good" icon="phone-portrait-outline" />}>منبع GNSS و اتصال جانبی</SectionTitle>
+      <Text style={S.small}>Bluetooth Classic و BLE تا ۸ ثانیه اسکن می‌شوند؛ فهرست USB دستگاه‌های USB Host متصل را می‌خواند. USB جفت‌سازی ندارد و برای هر وسیله مجوز جداگانه می‌خواهد.</Text>
+      <View style={{ flexDirection: "row", gap: 9 }}>
+        <View style={{ flex: 1 }}><AppButton label={radioBusy ? "در حال اسکن…" : "اسکن Bluetooth"} icon="bluetooth-outline" variant="secondary" disabled={radioBusy} onPress={() => { void scanRadio(); }} /></View>
+        <View style={{ flex: 1 }}><AppButton label="بررسی USB" icon="hardware-chip-outline" variant="secondary" disabled={radioBusy} onPress={() => { void loadUsb(); }} /></View>
       </View>
-      <View style={{ gap: 9 }}>
-        <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, padding: 11, gap: 7 }}>
-          <View style={S.sectionRow}><Badge label="آماده نیست" tone="warning" /><Text style={[S.body, { fontWeight: "800" }]}>Bluetooth Classic / BLE</Text></View>
-          <Text style={S.small}>اسکن، جفت‌سازی و خواندن پروتکل گیرنده در این build فعال نیست. برای فعال‌سازی، مدل دقیق گیرنده و نوع اتصال (Classic یا BLE) لازم است.</Text>
-        </View>
-        <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, padding: 11, gap: 7 }}>
-          <View style={S.sectionRow}><Badge label="آماده نیست" tone="warning" /><Text style={[S.body, { fontWeight: "800" }]}>USB / Serial</Text></View>
-          <Text style={S.small}>USB Host، مجوز دستگاه و درایور serial هنوز پیاده نشده‌اند. کابل OTG به‌تنهایی به معنی اتصال داده یا پشتیبانی از گیرنده نیست.</Text>
-        </View>
-      </View>
-      <Text style={S.small}>وقتی گیرندهٔ جانبی پیاده‌سازی شود، همین‌جا انتخاب/اتصال و وضعیت واقعی منبع مختصات نمایش داده می‌شود؛ در حال حاضر NTRIP فقط stream را می‌گیرد و به گیرنده نمی‌فرستد.</Text>
+      {radioBusy ? <ActivityIndicator color={C.green} /> : null}
+      {radioDevices.map((device) => <View key={device.id} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, padding: 10, gap: 8 }}>
+        <View style={S.sectionRow}><Badge label={device.paired ? "جفت‌شده" : "پیدا شد"} tone={device.paired ? "good" : "neutral"} /><Text style={[S.body, { flex: 1, fontWeight: "800" }]}>{device.name}</Text></View>
+        <Text style={[S.mono, { fontSize: 11 }]}>{device.id}</Text>
+        {!device.paired && device.bluetoothMode === "classic" ? <AppButton label="درخواست جفت‌سازی سیستمی" icon="link-outline" variant="secondary" onPress={() => { void pairBluetooth(device.id).then((started) => setRadioMessage(started ? "درخواست جفت‌سازی به Android داده شد؛ تأیید را در پنجرهٔ سیستم انجام دهید." : "این دستگاه قبلاً جفت شده است.")).catch((error) => setRadioMessage(error instanceof Error ? error.message : "جفت‌سازی ناموفق بود.")); }} /> : device.bluetoothMode === "ble" ? <Text style={S.small}>BLE پیدا شد؛ اتصال GATT و handshake جفت‌سازی نیازمند driver دستگاه است.</Text> : null}
+      </View>)}
+      {usbDevices.map((device) => <View key={device.id} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, padding: 10, gap: 8 }}>
+        <View style={S.sectionRow}><Badge label={device.hasPermission ? "مجوز داده شده" : "مجوز لازم است"} tone={device.hasPermission ? "good" : "warning"} /><Text style={[S.body, { flex: 1, fontWeight: "800" }]}>{device.name}</Text></View>
+        <Text style={S.small}>USB VID:PID {device.vendorId}:{device.productId}</Text>
+        {!device.hasPermission ? <AppButton label="درخواست مجوز USB" icon="lock-open-outline" variant="secondary" onPress={() => { void requestUsbPermission(device.id).then((granted) => { if (granted) setUsbDevices((items) => items.map((item) => item.id === device.id ? { ...item, hasPermission: true } : item)); setRadioMessage(granted ? "مجوز USB از قبل فعال است." : "پنجرهٔ اجازهٔ USB را تأیید کنید؛ سپس فهرست را دوباره بررسی کنید."); }).catch((error) => setRadioMessage(error instanceof Error ? error.message : "درخواست مجوز USB ناموفق بود.")); }} /> : null}
+      </View>)}
+      {radioMessage ? <Text style={S.small}>{radioMessage}</Text> : null}
+      <Text style={S.small}>جفت‌سازی Bluetooth Classic به صفحهٔ تأیید Android واگذار می‌شود؛ BLE scan نتیجه می‌دهد اما اتصال GATT، USB-Serial، خواندن UBX/NMEA یا تزریق RTCM هنوز driver گیرنده نیست. مختصات و RTK Fix همچنان از گیرندهٔ بیرونی ادعا نمی‌شوند.</Text>
     </Card>
 
     <Card>
       <SectionTitle trailing={<Ionicons name="radio-outline" size={19} color={C.green} />}>پارامترهای NTRIP / شمیم</SectionTitle>
-      <Text style={S.small}>IP یا نام میزبان، درگاه، mountpoint و اعتبارنامه را از اپراتور حساب مجاز بگیرید. پورت رایج 2101 است، اما تنظیم سرویس شما ملاک است.</Text>
+      <Text style={S.small}>پروفایل‌ها روی Android به‌صورت رمزگذاری‌شده در SecureStore دستگاه نگهداری می‌شوند. گذرواژه فقط در SecureStore ذخیره می‌شود؛ پیش‌نمایش وب ذخیرهٔ امن ندارد.</Text>
+      <TextField label="نام پروفایل" value={profileName} onChangeText={setProfileName} placeholder="مثلاً شمیم / کستر محلی" maxLength={48} editable={!active} />
+      <View style={S.sectionRow}>
+        <AppButton label="پروفایل تازه" icon="add-circle-outline" variant="secondary" disabled={active} onPress={createProfile} />
+        <Text style={[S.small, { flex: 1 }]}>{profiles.length} از ۲۰ پروفایل ذخیره‌شده</Text>
+      </View>
+      {profiles.map((profile) => <View key={profile.id} style={{ borderWidth: 1, borderColor: profile.id === selectedId ? C.green : C.line, borderRadius: 13, padding: 10, gap: 8, backgroundColor: profile.id === selectedId ? C.greenPale : C.paper }}>
+        <View style={S.sectionRow}><AppButton label="حذف" icon="trash-outline" variant="secondary" disabled={active || profiles.length <= 1} onPress={() => deleteProfile(profile)} /><View style={{ flex: 1, alignItems: "flex-end" }}><Text style={[S.body, { fontWeight: "800" }]}>{profile.name}</Text><Text style={S.small}>{profile.config.host || "بدون میزبان"} · {profile.config.mountpoint || "بدون mountpoint"}</Text></View></View>
+        {profile.id !== selectedId ? <AppButton label="انتخاب پروفایل" icon="checkmark-circle-outline" variant="secondary" disabled={active} onPress={() => { void selectProfile(profile); }} /> : <Badge label="پروفایل فعال" tone="good" />}
+      </View>)}
       <View style={S.sectionRow}>
         <AppButton label={`NTRIP ${form.protocolVersion === "v1" ? "1.0" : "2.0"}`} variant="secondary" disabled={active} onPress={() => update("protocolVersion", form.protocolVersion === "v1" ? "v2" : "v1")} />
-        <Text style={[S.small, { flex: 1 }]}>نسخهٔ پروتکل caster؛ پیش‌فرض 2.0، برای caster قدیمی 1.0 را امتحان کنید.</Text>
+        <Text style={[S.small, { flex: 1 }]}>نسخهٔ پروتکل caster؛ پیش‌فرض 2.0</Text>
       </View>
       <TextField label="IP یا نام میزبان کستر" value={form.host} onChangeText={(value) => update("host", value)} placeholder="192.0.2.10 یا caster.example.ir" autoCapitalize="none" style={ltrFieldStyle} editable={!active} />
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1 }}><TextField label="درگاه TCP" value={form.port} onChangeText={(value) => update("port", value)} placeholder="2101" keyboardType="numeric" style={ltrFieldStyle} editable={!active} /></View>
+        <View style={{ flex: 1 }}><TextField label="درگاه TCP" value={String(form.port)} onChangeText={(value) => update("port", value)} placeholder="2101" keyboardType="numeric" style={ltrFieldStyle} editable={!active} /></View>
         <View style={{ flex: 2 }}><TextField label="Mountpoint" value={form.mountpoint} onChangeText={(value) => update("mountpoint", value)} placeholder="MOUNT" autoCapitalize="characters" style={ltrFieldStyle} editable={!active} /></View>
       </View>
       <AppButton label={tableLoading ? "در حال دریافت Sourcetable…" : "دریافت فهرست Mountpointها"} icon="list-outline" variant="secondary" disabled={active || tableLoading} onPress={browseMountpoints} />
@@ -171,12 +292,12 @@ export default function ReceiverScreen() {
         <View style={{ flex: 1 }}><AppButton label={active ? "قطع اتصال" : "اتصال به NTRIP"} icon={active ? "close-circle-outline" : "radio-outline"} onPress={active ? disconnect : startConnection} disabled={busy || (!loaded && Platform.OS !== "web")} /></View>
       </View>
       {busy ? <ActivityIndicator color={C.green} /> : null}
-      {saved ? <Badge label="پیکربندی ذخیره‌شده در این دستگاه" tone="good" /> : null}
+      {saved ? <Badge label="پروفایل ذخیره‌شده در این دستگاه" tone="good" /> : null}
       {message ? <Text style={S.small}>{message}</Text> : null}
       <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10, gap: 6 }}>
-        <Text style={S.small}>اتصال مستقیم TCP به caster و احراز هویت Basic پیاده شده است. این build در حال حاضر stream را فقط دریافت و حجمش را نشان می‌دهد؛ بایت‌های RTCM هنوز به گیرندهٔ Bluetooth/USB ارسال نمی‌شوند.</Text>
-        {!form.useTls ? <Text style={[S.small, { color: C.red, fontWeight: "800" }]}>هشدار امنیتی: در حالت TCP معمولی، نام کاربری/گذرواژه با رمزنگاری TLS منتقل نمی‌شوند. اگر caster TLS را پشتیبانی می‌کند، TLS را روشن و درگاه امن آن را وارد کنید.</Text> : null}
-        <Text style={S.small}>از Android با APK native استفاده کنید؛ ماژول TCP در Expo Go و پیش‌نمایش وب در دسترس نیست. برای RTK واقعی، مدل/SDK و روش اتصال گیرنده را مشخص کنید تا مسیر تزریق RTCM و وضعیت Fix پیاده شود.</Text>
+        <Text style={S.small}>اتصال مستقیم TCP به caster و احراز هویت Basic پیاده شده است. جریان RTCM فقط دریافت می‌شود و به گیرندهٔ جانبی تزریق نمی‌شود.</Text>
+        {!form.useTls ? <Text style={[S.small, { color: C.red, fontWeight: "800" }]}>هشدار امنیتی: در TCP معمولی، نام کاربری/گذرواژه با TLS رمزنگاری نمی‌شوند. اگر caster پشتیبانی می‌کند TLS را روشن کنید.</Text> : null}
+        <Text style={S.small}>نسخهٔ تازهٔ Android باید برای اعمال مجوزها و APIهای بومی نصب شود. دریافت stream به معنی اعتبار RTCM، RTK Fix یا اتصال داده به receiver نیست.</Text>
       </View>
     </Card>
 
