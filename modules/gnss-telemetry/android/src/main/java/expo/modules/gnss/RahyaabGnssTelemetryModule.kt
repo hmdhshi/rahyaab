@@ -196,7 +196,7 @@ class RahyaabGnssTelemetryModule : Module() {
     try {
       val address = device.address ?: return
       val name = device.name?.takeIf { it.isNotBlank() } ?: "Bluetooth $address"
-      bluetoothResults[address] = mapOf("id" to address, "name" to name, "transport" to "bluetooth", "bluetoothMode" to mode, "paired" to paired || device.bondState == BluetoothDevice.BOND_BONDED)
+      bluetoothResults[address] = mapOf("id" to address, "name" to name, "transport" to "bluetooth", "bluetoothMode" to mode, "paired" to (paired || device.bondState == BluetoothDevice.BOND_BONDED))
     } catch (_: SecurityException) { }
   }
 
