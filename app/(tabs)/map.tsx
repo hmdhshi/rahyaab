@@ -125,7 +125,7 @@ export default function MapScreen() {
 
     <Card>
       <SectionTitle trailing={<Badge label={currentUtm ? "موقعیت جاری" : "بدون fix معتبر"} tone={currentUtm ? "good" : "neutral"} icon="locate-outline" />}>نقطهٔ UTM کنونی</SectionTitle>
-      {currentUtm ? <Text style={[S.mono, { textAlign: "right", lineHeight: 24 }]}>{currentUtm.easting.toFixed(3)} E · {currentUtm.northing.toFixed(3)} N · زون {currentUtm.zone}{currentUtm.band}</Text> : <Text style={S.small}>موقعیت را از صفحهٔ برداشت دریافت کنید؛ fix خارج از محدودهٔ UTM نمایش داده نمی‌شود.</Text>}
+      {currentUtm ? <Text style={[S.mono, { textAlign: "right", lineHeight: 24 }]}>{currentUtm.easting.toFixed(4)} E · {currentUtm.northing.toFixed(4)} N · زون {currentUtm.zone}{currentUtm.band}</Text> : <Text style={S.small}>موقعیت را از صفحهٔ برداشت دریافت کنید؛ fix خارج از محدودهٔ UTM نمایش داده نمی‌شود.</Text>}
       {currentUtm && plotted.every((point) => !point.current) ? <Text style={S.small}>موقعیت جاری در زون/نیم‌کره‌ای متفاوت از نقاط این پروژه است؛ برای جلوگیری از تصویرسازی نادرست، روی نمودار هم‌پوشان نشده است.</Text> : null}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.greenDeep }} /><Text style={S.small}>نقطهٔ ثبت‌شده</Text><View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: C.blue, marginLeft: 10 }} /><Text style={S.small}>موقعیت جاری</Text></View>
     </Card>
@@ -144,7 +144,7 @@ export default function MapScreen() {
         const utm = valid ? toUTM(point.latitude, point.longitude) : null;
         return <Pressable key={point.id} onPress={() => valid ? setSelected((current) => chosen ? current.filter((id) => id !== point.id) : [...current, point.id]) : setMessage("این نقطه در بازهٔ UTM نیست و برای هندسه انتخاب نمی‌شود.")} style={({ pressed }) => [{ borderRadius: 14, borderWidth: 1, borderColor: chosen ? C.green : C.line, backgroundColor: chosen ? C.greenPale : C.paper, padding: 11, flexDirection: "row", alignItems: "center", gap: 10 }, !valid && { opacity: 0.6 }, pressed && { opacity: 0.8 }]}>
           <Ionicons name={chosen ? "checkmark-circle" : "ellipse-outline"} size={20} color={chosen ? C.green : C.muted} />
-          <View style={{ flex: 1, gap: 3, alignItems: "flex-end" }}><Text style={[S.body, { fontWeight: "800" }]}>{point.name}</Text><Text style={[S.small, { writingDirection: "ltr", textAlign: "left" }]}>{utm ? `${utm.easting.toFixed(2)} E · ${utm.northing.toFixed(2)} N · ${utm.zone}${utm.band}` : "خارج از بازهٔ UTM"}</Text></View>
+          <View style={{ flex: 1, gap: 3, alignItems: "flex-end" }}><Text style={[S.body, { fontWeight: "800" }]}>{point.name}</Text><Text style={[S.small, { writingDirection: "ltr", textAlign: "left" }]}>{utm ? `${utm.easting.toFixed(4)} E · ${utm.northing.toFixed(4)} N · ${utm.zone}${utm.band}` : "خارج از بازهٔ UTM"}</Text></View>
           <Text style={{ color: C.muted, fontSize: 11 }}>{index + 1}</Text>
         </Pressable>;
       })}</View> : <Text style={S.small}>برای نمایش نقطه، ابتدا از صفحهٔ برداشت موقعیت ثبت کنید یا مختصات دستی بسازید.</Text>}

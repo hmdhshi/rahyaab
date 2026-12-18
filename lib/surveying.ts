@@ -132,7 +132,7 @@ const utmForPoints = (points: GeoPoint[]) => points.map((point) => ({
 export function buildTextExport(points: GeoPoint[], shapes: SurveyShape[]): string {
   const rows = ["# RAHYAAB | WGS84 + UTM (meters)", "# Vertical height is ellipsoidal GNSS height when supplied; vertical datum/geoid conversion is unknown.", "# DOP/satellite/RTK are not persisted per point in this version; values are UNAVAILABLE, not inferred.", "name\tlatitude\tlongitude\teasting_m\tnorthing_m\tzone\tband\tutm_status\theight_ellipsoid_m\theight_datum\thorizontal_accuracy_m\tvertical_accuracy_m\thdop\tvdop\tpdop\tused_satellites\trtk_solution\tposition_source\tcaptured_at"];
   for (const { point, utm } of utmForPoints(points)) {
-    rows.push([safe(point.name), point.latitude.toFixed(8), point.longitude.toFixed(8), utm?.easting.toFixed(3) ?? "", utm?.northing.toFixed(3) ?? "", utm?.zone ?? "", utm?.band ?? "", utm ? "VALID" : "OUTSIDE_UTM", point.altitude == null ? "" : point.altitude.toFixed(3), point.altitude == null ? "UNKNOWN" : "ELLIPSOIDAL", point.accuracy == null ? "" : point.accuracy.toFixed(2), "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", point.source, point.capturedAt].join("\t"));
+    rows.push([safe(point.name), point.latitude.toFixed(8), point.longitude.toFixed(8), utm?.easting.toFixed(4) ?? "", utm?.northing.toFixed(4) ?? "", utm?.zone ?? "", utm?.band ?? "", utm ? "VALID" : "OUTSIDE_UTM", point.altitude == null ? "" : point.altitude.toFixed(3), point.altitude == null ? "UNKNOWN" : "ELLIPSOIDAL", point.accuracy == null ? "" : point.accuracy.toFixed(2), "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", point.source, point.capturedAt].join("\t"));
   }
   rows.push("", "# geometries", "name\ttype\tvertices\tlength_m\tarea_m2\tpoint_ids\tstatus");
   const pointsById = new Map(points.map((point) => [point.id, point]));
@@ -182,7 +182,7 @@ export function buildDxf(points: GeoPoint[], shapes: SurveyShape[]): string {
 }
 
 export function buildReportHtml(projectName: string, points: GeoPoint[], shapes: SurveyShape[]): string {
-  const pointRows = utmForPoints(points).map(({ point, utm }) => `<tr><td>${escapeHtml(point.name)}</td><td>${point.latitude.toFixed(8)}, ${point.longitude.toFixed(8)}</td><td>${utm ? `${utm.easting.toFixed(4)} m` : "—"}</td><td>${utm ? `${utm.northing.toFixed(4)} m` : "—"}</td><td>${utm ? `${utm.zone}${utm.band} · ${utm.hemisphere}` : "خارج از بازهٔ UTM"}</td><td>${point.altitude == null ? "—" : `${point.altitude.toFixed(4)} m`}</td><td>${point.accuracy == null ? "—" : `${point.accuracy.toFixed(1)} m`}</td></tr>`).join("");
+  const pointRows = utmForPoints(points).map(({ point, utm }) => `<tr><td>${escapeHtml(point.name)}</td><td>${point.latitude.toFixed(8)}, ${point.longitude.toFixed(8)}</td><td>${utm ? `${utm.easting.toFixed(4)} m` : "—"}</td><td>${utm ? `${utm.northing.toFixed(4)} m` : "—"}</td><td>${utm ? `${utm.zone}${utm.band} · ${utm.hemisphere}` : "خارج از بازهٔ UTM"}</td><td>${point.altitude == null ? "—" : `${point.altitude.toFixed(4)} m`}</td></tr>`).join("");
   const byId = new Map(points.map((point) => [point.id, point]));
   const shapeRows = shapes.map((shape) => {
     const members = shape.pointIds.map((id) => byId.get(id)).filter((point): point is GeoPoint => Boolean(point));
@@ -197,7 +197,7 @@ export function buildReportHtml(projectName: string, points: GeoPoint[], shapes:
   const stamp = new Date().toLocaleString("fa-IR");
   return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
     @page{size:A4;margin:16mm}body{font-family:Arial,sans-serif;color:#17332d;font-size:11pt}h1{font-size:21pt;margin:0 0 5mm}h2{font-size:14pt;margin-top:11mm;border-bottom:1px solid #dce5df;padding-bottom:3mm}p{color:#65736c}table{width:100%;border-collapse:collapse;margin-top:4mm;font-size:9pt}th{background:#e7f2ec}th,td{border:1px solid #dce5df;padding:7px;text-align:right;vertical-align:top}.notice{margin-top:12mm;padding:8px;background:#f4f4ed;border-right:4px solid #24765c;font-size:9pt}.survey-map{width:100%;height:auto;border:1px solid #dce5df;page-break-inside:avoid}.map-note{font-size:9pt}
-    </style></head><body><h1>${escapeHtml(projectName)}</h1><p>گزارش برداشت · تولید ${escapeHtml(stamp)} · دستگاه مرجع مختصات: WGS84 / UTM</p><h2>نقشهٔ شماتیک برداشت</h2>${mapSvg}<p class="map-note">محورها: X = Easting، Y = Northing، Z = ارتفاع بیضوی GNSS؛ X/Y و مختصات رأس‌ها برحسب متر با چهار رقم اعشار هستند. این گزارش مقیاس نقشه یا دقت survey-grade را تضمین نمی‌کند.</p><h2>فهرست نقاط (${points.length})</h2><table><thead><tr><th>شناسه</th><th>مختصات جغرافیایی</th><th>X · Easting</th><th>Y · Northing</th><th>زون</th><th>Z · ارتفاع بیضوی</th><th>دقت افقی گزارش‌شده</th></tr></thead><tbody>${pointRows || '<tr><td colspan="7">هنوز نقطه‌ای ثبت نشده است.</td></tr>'}</tbody></table><h2>هندسه و اندازه‌ها (${shapes.length})</h2><table><thead><tr><th>نام</th><th>نوع</th><th>تعداد نقطه</th><th>اندازه</th></tr></thead><tbody>${shapeRows || '<tr><td colspan="4">هندسه‌ای ثبت نشده است.</td></tr>'}</tbody></table><div class="notice">Z در صورت ارائهٔ دستگاه، ارتفاع بیضوی است؛ تبدیل به ارتفاع ارتومتریک/سطح دریا انجام نشده و datum ژئوئید نامشخص است. دقت ثبت‌شده از سیستم مکان‌یابی دستگاه است. وجود مختصات یا گزارش به‌معنی RTK Fix، تصحیح شمیم یا تأیید نقشه‌برداری نیست.</div></body></html>`;
+    </style></head><body><h1>${escapeHtml(projectName)}</h1><p>گزارش برداشت · تولید ${escapeHtml(stamp)} · دستگاه مرجع مختصات: WGS84 / UTM</p><h2>نقشهٔ شماتیک برداشت</h2>${mapSvg}<p class="map-note">محورها: X = Easting، Y = Northing، Z = ارتفاع بیضوی GNSS؛ X/Y و مختصات رأس‌ها برحسب متر با چهار رقم اعشار هستند. این گزارش مقیاس نقشه یا دقت survey-grade را تضمین نمی‌کند.</p><h2>فهرست نقاط (${points.length})</h2><table><thead><tr><th>شناسه</th><th>مختصات جغرافیایی</th><th>X · Easting</th><th>Y · Northing</th><th>زون</th><th>Z · ارتفاع بیضوی</th></tr></thead><tbody>${pointRows || '<tr><td colspan="6">هنوز نقطه‌ای ثبت نشده است.</td></tr>'}</tbody></table><h2>هندسه و اندازه‌ها (${shapes.length})</h2><table><thead><tr><th>نام</th><th>نوع</th><th>تعداد نقطه</th><th>اندازه</th></tr></thead><tbody>${shapeRows || '<tr><td colspan="4">هندسه‌ای ثبت نشده است.</td></tr>'}</tbody></table><div class="notice">Z در صورت ارائهٔ دستگاه، ارتفاع بیضوی است؛ تبدیل به ارتفاع ارتومتریک/سطح دریا انجام نشده و datum ژئوئید نامشخص است. دقت ثبت‌شده از سیستم مکان‌یابی دستگاه است. وجود مختصات یا گزارش به‌معنی RTK Fix، تصحیح شمیم یا تأیید نقشه‌برداری نیست.</div></body></html>`;
 }
 
 function buildReportMapSvg(points: GeoPoint[], shapes: SurveyShape[]): string {
@@ -235,9 +235,9 @@ function buildReportMapSvg(points: GeoPoint[], shapes: SurveyShape[]): string {
     const centerX = members.reduce((sum, item) => sum + item.x, 0) / members.length;
     const centerY = members.reduce((sum, item) => sum + item.y, 0) / members.length;
     const geoPoints = members.map(({ point }) => point);
-    const label = shape.kind === "line"
-      ? `${shape.name} · ${shapeLength(geoPoints).toFixed(1)} m`
-      : `${shape.name} · ${polygonAreaSquareMeters(geoPoints).toFixed(1)} m² · P ${shapeLength([...geoPoints, geoPoints[0]!]).toFixed(1)} m`;
+    const detail = shape.kind === "line"
+      ? `طول ${shapeLength(geoPoints).toFixed(2)} m`
+      : `مساحت ${polygonAreaSquareMeters(geoPoints).toFixed(2)} m² · محیط ${shapeLength([...geoPoints, geoPoints[0]!]).toFixed(2)} m`;
     const segmentCount = shape.kind === "polygon" ? members.length : members.length - 1;
     for (let index = 0; index < segmentCount; index += 1) {
       const start = members[index]!;
@@ -247,7 +247,12 @@ function buildReportMapSvg(points: GeoPoint[], shapes: SurveyShape[]): string {
       const segmentLength = shapeLength([start.point, end.point]);
       segmentLabels.push(`<g><rect x="${(middleX - 31).toFixed(1)}" y="${(middleY - 10).toFixed(1)}" width="62" height="18" rx="4" fill="#fff" fill-opacity=".94" stroke="#c5d5ca"/><text x="${middleX.toFixed(1)}" y="${(middleY + 3).toFixed(1)}" font-size="10" font-weight="700" text-anchor="middle" fill="#17332d">${segmentLength.toFixed(2)} m</text></g>`);
     }
-    return `${element}<text x="${centerX.toFixed(1)}" y="${(centerY - 10).toFixed(1)}" font-size="13" font-weight="700" text-anchor="middle" fill="#17332d">${escapeHtml(label)}</text>`;
+    const boxWidth = shape.kind === "polygon" ? 300 : 220;
+    const boxHeight = 38;
+    const labelX = Math.max(6, Math.min(width - boxWidth - 6, centerX - boxWidth / 2));
+    const labelY = Math.max(8, Math.min(height - boxHeight - 8, centerY - boxHeight / 2));
+    const textX = labelX + 9;
+    return `${element}<g><rect x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" width="${boxWidth}" height="${boxHeight}" rx="5" fill="#fff" fill-opacity=".96" stroke="#9fb5a7"/><text x="${textX.toFixed(1)}" y="${(labelY + 14).toFixed(1)}" font-size="11" font-weight="700" fill="#17332d"><tspan x="${textX.toFixed(1)}">${escapeHtml(shape.name)}</tspan><tspan x="${textX.toFixed(1)}" dy="14" font-size="10">${escapeHtml(detail)}</tspan></text></g>`;
   }).join("");
   const pointMarks = projected.map(({ point, utm }) => {
     const position = xy(utm.easting, utm.northing);

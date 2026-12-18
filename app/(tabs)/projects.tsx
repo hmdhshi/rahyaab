@@ -131,7 +131,7 @@ export default function ProjectsScreen() {
             <Pressable onPress={() => confirmDelete(point.id, point.name)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`حذف ${point.name}`}><Ionicons name="trash-outline" size={18} color={C.red} /></Pressable>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}><Badge label={point.source === "phone" ? "گوشی" : "دستی"} tone={point.source === "phone" ? "good" : "neutral"} /><Text style={[S.body, { fontWeight: "900" }]}>{point.name}</Text></View>
           </View>
-          <Text style={utm ? S.mono : S.small}>{utm ? `${utm.easting.toFixed(3)} E · ${utm.northing.toFixed(3)} N` : "مختصات در بازهٔ UTM نیست"}</Text>
+          <Text style={utm ? S.mono : S.small}>{utm ? `${utm.easting.toFixed(4)} E · ${utm.northing.toFixed(4)} N` : "مختصات در بازهٔ UTM نیست"}</Text>
           <View style={S.sectionRow}><Text style={S.small}>{point.accuracy == null ? "دقت/ارتفاع ثبت نشده" : `دقت ${point.accuracy.toFixed(1)} m`}</Text><Text style={[S.small, { writingDirection: "ltr" }]}>{utm ? `${utm.zone}${utm.band} · ` : ""}{point.latitude.toFixed(6)}, {point.longitude.toFixed(6)}</Text></View>
         </View>;
       })}</View> : <View style={{ alignItems: "center", gap: 7, paddingVertical: 12 }}><Ionicons name="location-outline" size={30} color={C.green} /><Text style={S.body}>فهرست هنوز خالی است</Text><Text style={S.small}>از صفحهٔ برداشت موقعیت بگیرید یا یک مختصات WGS84 وارد کنید.</Text></View>}

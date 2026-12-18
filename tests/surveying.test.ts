@@ -72,10 +72,13 @@ describe("quality notices and exports", () => {
     expect(text).toContain("easting_m");
     expect(text).toContain("area_m2");
     expect(text).toContain("A-1");
+    const aUtm = toUTM(points[0]!.latitude, points[0]!.longitude);
+    expect(text).toContain(`${aUtm.easting.toFixed(4)}\t${aUtm.northing.toFixed(4)}\t`);
     expect(text).toMatch(/site\tpolygon\t3\t[0-9.]+\t[0-9.]+\t/);
     expect(text).toMatch(/baseline\tline\t2\t[0-9.]+\t\t/);
     const dxf = buildDxf(points, shapes);
     expect(dxf).toContain("LWPOLYLINE");
+    expect(dxf).toMatch(/\n10\n500000\.0000\n20\n0\.0000\n/);
     expect(dxf).toContain("m2");
     expect(dxf).toContain("\n70\n1\n");
     expect(dxf.endsWith("EOF\n")).toBe(true);
@@ -83,10 +86,13 @@ describe("quality notices and exports", () => {
     expect(report).toContain("Survey &lt;one&gt;");
     expect(report).toContain("<svg");
     expect(report).toContain("site");
+    expect(report).toContain("<polygon points=");
+    expect(report).toContain("مساحت ");
+    expect(report).not.toContain("دقت افقی گزارش‌شده");
   });
 
   it("renders PDF XYZ with four-decimal UTM and annotates geometry segments and corner coordinates", () => {
-    const a = { ...point("a", 35.6892, 51.389, "A-1"), altitude: 123.4567 };
+    const a = { ...point("a", 35.6892, 51.389, "A-1"), altitude: 123.4567, accuracy: 12.3 };
     const b = { ...point("b", 35.6892, 51.39, "B-2"), altitude: 124.25 };
     const line = { id: "line", name: "baseline", kind: "line" as const, pointIds: ["a", "b"] };
     const report = buildReportHtml("XYZ report", [a, b], [line]);
@@ -99,6 +105,9 @@ describe("quality notices and exports", () => {
     expect(report).toContain(`X ${aUtm.easting.toFixed(4)} · Y ${aUtm.northing.toFixed(4)}`);
     expect(report).toContain("Z 123.4567 m");
     expect(report).toContain(`${shapeLength([a, b]).toFixed(2)} m`);
+    expect(report).toContain("طول ");
+    expect(report).not.toContain("دقت افقی گزارش‌شده");
+    expect(report).not.toContain("<td>12.3 m</td>");
     expect(report).toContain("X = Easting");
   });
 
