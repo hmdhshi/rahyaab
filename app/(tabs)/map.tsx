@@ -9,28 +9,42 @@ import { isUTMDomainValid, polygonAreaSquareMeters, shapeLength, toUTM } from "@
 const VW = 360;
 const VH = 250;
 
-type PlotPoint = { id: string; name: string; x: number; y: number };
+type PlotPoint = { id: string; name: string; x: number; y: number; current?: boolean };
+type ProjectedPoint = { id: string; name: string; easting: number; northing: number; current?: boolean };
 
 export default function MapScreen() {
   const { width: windowWidth } = useWindowDimensions();
   const width = Math.max(280, Math.min(windowWidth - 40, 520));
-  const { points, shapes, createShape, storageError } = useSurvey();
+  const { points, shapes, currentFix, createShape, storageError } = useSurvey();
   const [selected, setSelected] = useState<string[]>([]);
   const [message, setMessage] = useState("");
 
   const plotted = useMemo(() => {
     const validPoints = points.filter((point) => isUTMDomainValid(point.latitude, point.longitude));
-    if (!validPoints.length) return [] as PlotPoint[];
-    const zone = toUTM(validPoints[0]!.latitude, validPoints[0]!.longitude).zone;
-    const projected = validPoints.map((point) => ({ id: point.id, name: point.name, ...toUTM(point.latitude, point.longitude, zone) }));
+    const currentValid = currentFix != null && isUTMDomainValid(currentFix.latitude, currentFix.longitude);
+    if (!validPoints.length && !currentValid) return [] as PlotPoint[];
+    const zone = validPoints.length
+      ? toUTM(validPoints[0]!.latitude, validPoints[0]!.longitude).zone
+      : toUTM(currentFix!.latitude, currentFix!.longitude).zone;
+    const projectHemisphere = validPoints.length
+      ? toUTM(validPoints[0]!.latitude, validPoints[0]!.longitude).hemisphere
+      : toUTM(currentFix!.latitude, currentFix!.longitude).hemisphere;
+    const projected: ProjectedPoint[] = validPoints.map((point) => ({ id: point.id, name: point.name, ...toUTM(point.latitude, point.longitude, zone) }));
+    if (currentValid) {
+      const currentUtm = toUTM(currentFix!.latitude, currentFix!.longitude);
+      // Don't distort a saved project by forcing a live point from a different UTM zone into it.
+      if (currentUtm.zone === zone && currentUtm.hemisphere === projectHemisphere) {
+        projected.push({ id: "__current_fix__", name: "موقعیت جاری", current: true, ...currentUtm });
+      }
+    }
     const eastings = projected.map((item) => item.easting);
     const northings = projected.map((item) => item.northing);
     const minE = Math.min(...eastings), maxE = Math.max(...eastings), minN = Math.min(...northings), maxN = Math.max(...northings);
     const spanE = Math.max(maxE - minE, 4), spanN = Math.max(maxN - minN, 4);
     const scale = Math.min((VW - 78) / spanE, (VH - 74) / spanN);
     const centerE = (minE + maxE) / 2, centerN = (minN + maxN) / 2;
-    return projected.map((item) => ({ id: item.id, name: item.name, x: VW / 2 + (item.easting - centerE) * scale, y: VH / 2 - (item.northing - centerN) * scale }));
-  }, [points]);
+    return projected.map((item) => ({ id: item.id, name: item.name, current: item.current, x: VW / 2 + (item.easting - centerE) * scale, y: VH / 2 - (item.northing - centerN) * scale }));
+  }, [points, currentFix]);
   const pointMap = new Map(plotted.map((point) => [point.id, point]));
 
   const doCreate = (kind: "line" | "polygon") => {
@@ -43,7 +57,8 @@ export default function MapScreen() {
     setSelected([]);
   };
 
-  return <Page eyebrow="نمای آفلاین" title="نقشهٔ برداشت" subtitle="نمای محلی نقاط ذخیره‌شده در فضای UTM؛ نقشهٔ زمینه یا مسیر GPS زنده نیست.">
+  const currentUtm = currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude) ? toUTM(currentFix.latitude, currentFix.longitude) : null;
+  return <Page eyebrow="نمای محلی UTM" title="نقشهٔ برداشت" subtitle="نقاط ذخیره‌شده و موقعیت جاری؛ نمایش شماتیک است و نقشهٔ زمینه ندارد.">
     <StorageNotice message={storageError} />
     <Card style={{ padding: 10, overflow: "hidden" }}>
       <View style={{ borderRadius: 17, overflow: "hidden", backgroundColor: "#EEF2EA" }}>
@@ -68,10 +83,19 @@ export default function MapScreen() {
             <Line x1={VW / 2 - 8} y1={VH / 2} x2={VW / 2 + 8} y2={VH / 2} stroke={C.green} strokeWidth={2} />
             <Line x1={VW / 2} y1={VH / 2 - 8} x2={VW / 2} y2={VH / 2 + 8} stroke={C.green} strokeWidth={2} />
           </> : null}
-          {plotted.map((point, index) => <ReactPoint key={point.id} x={point.x} y={point.y} label={String(index + 1)} selected={selected.includes(point.id)} />)}
+          {plotted.map((point, index) => point.current
+            ? <CurrentPosition key={point.id} x={point.x} y={point.y} />
+            : <ReactPoint key={point.id} x={point.x} y={point.y} label={String(index + 1)} selected={selected.includes(point.id)} />)}
           <SvgText x="14" y="232" fill="#607469" fontSize="9">UTM · نمایش شماتیک</SvgText>
         </Svg>
       </View>
+    </Card>
+
+    <Card>
+      <SectionTitle trailing={<Badge label={currentUtm ? "موقعیت جاری" : "بدون fix معتبر"} tone={currentUtm ? "good" : "neutral"} icon="locate-outline" />}>نقطهٔ UTM کنونی</SectionTitle>
+      {currentUtm ? <Text style={[S.mono, { textAlign: "right", lineHeight: 24 }]}>{currentUtm.easting.toFixed(3)} E · {currentUtm.northing.toFixed(3)} N · زون {currentUtm.zone}{currentUtm.band}</Text> : <Text style={S.small}>موقعیت را از صفحهٔ برداشت دریافت کنید؛ fix خارج از محدودهٔ UTM نمایش داده نمی‌شود.</Text>}
+      {currentUtm && plotted.every((point) => !point.current) ? <Text style={S.small}>موقعیت جاری در زون/نیم‌کره‌ای متفاوت از نقاط این پروژه است؛ برای جلوگیری از تصویرسازی نادرست، روی نمودار هم‌پوشان نشده است.</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.greenDeep }} /><Text style={S.small}>نقطهٔ ثبت‌شده</Text><View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: C.blue, marginLeft: 10 }} /><Text style={S.small}>موقعیت جاری</Text></View>
     </Card>
 
     <View style={{ flexDirection: "row", gap: 9 }}>
@@ -115,5 +139,12 @@ function ReactPoint({ x, y, label, selected }: { x: number; y: number; label: st
     {selected ? <Circle cx={x} cy={y} r={15} fill="none" stroke={C.amber} strokeWidth={2} /> : null}
     <Circle cx={x} cy={y} r={9} fill={C.greenDeep} stroke="#FFFFFF" strokeWidth={2} />
     <SvgText x={x} y={y + 3.5} fill="#FFFFFF" fontSize="9" fontWeight="700" textAnchor="middle">{label}</SvgText>
+  </>;
+}
+
+function CurrentPosition({ x, y }: { x: number; y: number }) {
+  return <>
+    <Circle cx={x} cy={y} r={13} fill="rgba(65,122,135,0.16)" stroke={C.blue} strokeWidth={2} />
+    <Circle cx={x} cy={y} r={4} fill={C.blue} />
   </>;
 }

@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { AppButton, Badge, C, Card, Metric, Page, S, SectionTitle, StorageNotice } from "@/components/survey-ui";
 import { useSurvey, type CurrentFix } from "@/components/survey-provider";
 import { isUTMDomainValid, qualityNotices, toUTM } from "@/lib/surveying";
+import { useLiveGnss } from "@/hooks/use-live-gnss";
 
 function fixFromLocation(position: Location.LocationObject): CurrentFix {
   return {
@@ -12,6 +13,7 @@ function fixFromLocation(position: Location.LocationObject): CurrentFix {
     longitude: position.coords.longitude,
     altitude: position.coords.altitude,
     accuracy: position.coords.accuracy,
+    speed: position.coords.speed,
     capturedAt: new Date(position.timestamp).toISOString(),
   };
 }
@@ -21,9 +23,18 @@ export default function CaptureScreen() {
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState(false);
   const [message, setMessage] = useState("");
+  const [locationPermissionReady, setLocationPermissionReady] = useState(false);
   const subscription = useRef<Location.LocationSubscription | null>(null);
+  const { compass, compassError, satellites, satelliteEvent, satelliteState, dop } = useLiveGnss(locationPermissionReady, locationPermissionReady && watching);
 
   useEffect(() => () => subscription.current?.remove(), []);
+  useEffect(() => {
+    let mounted = true;
+    void Location.getForegroundPermissionsAsync()
+      .then((permission) => { if (mounted && permission.status === "granted") setLocationPermissionReady(true); })
+      .catch(() => undefined);
+    return () => { mounted = false; };
+  }, []);
 
   const captureOnce = useCallback(async () => {
     setBusy(true);
@@ -34,6 +45,7 @@ export default function CaptureScreen() {
         setMessage("برای دریافت موقعیت، مجوز مکان‌یابی هنگام استفاده از اپ را از تنظیمات Android بدهید.");
         return null;
       }
+      setLocationPermissionReady(true);
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const fix = fixFromLocation(position);
       if (!isUTMDomainValid(fix.latitude, fix.longitude)) {
@@ -66,6 +78,7 @@ export default function CaptureScreen() {
         setMessage("برای دریافت زنده، مجوز مکان‌یابی foreground لازم است.");
         return;
       }
+      setLocationPermissionReady(true);
       subscription.current = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.High, distanceInterval: 1, timeInterval: 1500 },
         (position) => {
@@ -125,9 +138,10 @@ export default function CaptureScreen() {
           <Text style={{ color: "#C9D9D0", fontSize: 12, lineHeight: 19, textAlign: "right", writingDirection: "rtl" }}>از مجوز موقعیت foreground استفاده می‌شود. این داده به‌تنهایی تصحیح RTK یا شمیم نیست.</Text>
         </>}
       </View>
-      {currentFix ? <View style={{ flexDirection: "row", gap: 9 }}>
-        <Metric label="دقت افقی گزارش‌شده" value={currentFix.accuracy == null ? "—" : currentFix.accuracy.toFixed(1)} unit="متر" style={{ backgroundColor: "rgba(255,255,255,0.09)" }} />
-        <Metric label="ارتفاع بیضوی دستگاه" value={currentFix.altitude == null ? "—" : currentFix.altitude.toFixed(1)} unit="متر" style={{ backgroundColor: "rgba(255,255,255,0.09)" }} />
+      {currentFix ? <View style={{ flexDirection: "row", gap: 8 }}>
+        <Metric label="سرعت گزارش‌شده" value={currentFix.speed == null || currentFix.speed < 0 ? "—" : (currentFix.speed * 3.6).toFixed(1)} unit="km/h" style={{ backgroundColor: "rgba(255,255,255,0.09)" }} />
+        <Metric label="دقت افقی" value={currentFix.accuracy == null ? "—" : currentFix.accuracy.toFixed(1)} unit="متر" style={{ backgroundColor: "rgba(255,255,255,0.09)" }} />
+        <Metric label="ارتفاع بیضوی" value={currentFix.altitude == null ? "—" : currentFix.altitude.toFixed(1)} unit="متر" style={{ backgroundColor: "rgba(255,255,255,0.09)" }} />
       </View> : null}
       <View style={{ gap: 9 }}>
         <AppButton label={busy ? "در حال دریافت…" : currentFix ? "به‌روزرسانی موقعیت" : "دریافت موقعیت گوشی"} icon={busy ? undefined : "locate-outline"} disabled={busy} onPress={() => { void captureOnce(); }} />
@@ -140,6 +154,59 @@ export default function CaptureScreen() {
         </View>
       </View>
     </View>
+
+    <Card>
+      <SectionTitle trailing={<Badge label={compass ? (compass.calibration >= 2 ? "حسگر آماده" : "کالیبراسیون ضعیف") : "قطب‌نما"} tone={compass && compass.calibration >= 2 ? "good" : "warning"} icon="compass-outline" />}>قطب‌نمای دستگاه</SectionTitle>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+        <View style={{ width: 94, height: 94, borderRadius: 47, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", backgroundColor: "#F6F8F3" }}>
+          <Text style={{ position: "absolute", top: 5, color: C.red, fontSize: 11, fontWeight: "900" }}>N</Text>
+          <Ionicons name="navigate" size={34} color={C.green} style={{ transform: [{ rotate: `${compass?.degrees ?? 0}deg` }] }} />
+        </View>
+        <View style={{ flex: 1, gap: 5, alignItems: "flex-end" }}>
+          <Text style={[S.mono, { fontSize: 27 }]}>{compass ? `${compass.degrees.toFixed(0)}°` : "—"}</Text>
+          <Text style={S.body}>{compass ? (compass.reference === "true_north" ? "شمال حقیقی" : "شمال مغناطیسی") : "در انتظار حسگر"}</Text>
+          <Text style={S.small}>{compass ? `کالیبراسیون: ${["نامعلوم", "ضعیف", "متوسط", "خوب"][compass.calibration]}` : compassError ?? "پس از دادن مجوز مکان، جهت دستگاه نمایش داده می‌شود."}</Text>
+        </View>
+      </View>
+      <Text style={S.small}>این جهت از heading قطب‌نماست، نه جهت حرکت GPS؛ گوشی را دور از فلز و میدان مغناطیسی نگه دارید.</Text>
+    </Card>
+
+    <Card>
+      <SectionTitle trailing={<Badge label={satelliteState === "listening" ? "Android GNSS" : satelliteState === "unsupported" ? "نیازمند بیلد Android" : satelliteState === "error" ? "داده در دسترس نیست" : satelliteState === "starting" ? "در حال اتصال" : "دریافت زنده را فعال کنید"} tone={satelliteState === "listening" ? "good" : "warning"} icon="radio-outline" />}>ماهواره‌ها و DOP</SectionTitle>
+      <Text style={S.small}>
+        {satelliteState === "unsupported"
+          ? "جزئیات ماهواره در وب یا Expo Go ارائه نمی‌شود؛ این بخش به بیلد Android دارای ماژول GNSS نیاز دارد."
+          : satelliteState === "error"
+            ? "خواندن وضعیت ماهواره ناموفق بود؛ مجوز دقیق مکان، فعال‌بودن GPS و بیلد Android را بررسی کنید."
+            : satelliteState === "listening" && !satelliteEvent
+              ? "درخواست وضعیت GNSS ثبت شد؛ برای دریافت داده، GPS روشن و دید آسمان باز باشد."
+            : satelliteEvent
+              ? `${satelliteEvent.visibleCount} ماهوارهٔ قابل مشاهده · ${satelliteEvent.usedInFixCount} ماهواره استفاده‌شده در fix`
+              : "برای دریافت وضعیت واقعی ماهواره‌ها، مجوز مکان را بدهید و «دریافت زنده» را روشن کنید."}
+      </Text>
+      <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Metric label="HDOP" value={dop ? dop.hdop.toFixed(1) : "—"} />
+          <Metric label="VDOP" value={dop ? dop.vdop.toFixed(1) : "—"} />
+          <Metric label="PDOP" value={dop ? dop.pdop.toFixed(1) : "—"} />
+        </View>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Metric label="TDOP" value={dop ? dop.tdop.toFixed(1) : "—"} />
+          <Metric label="GDOP" value={dop ? dop.gdop.toFixed(1) : "—"} />
+          <Metric label="استفاده‌شده در محاسبه" value={dop ? String(dop.usedSatelliteCount) : "—"} />
+        </View>
+      </View>
+      <Text style={S.small}>DOP از هندسهٔ ماهواره‌های استفاده‌شده در fix محاسبه می‌شود و شاخص هندسه است، نه دقت برحسب متر. در نبود حداقل چهار ماهوارهٔ مناسب، مقدار نشان داده نمی‌شود.</Text>
+      {satellites.length ? <View style={{ gap: 6 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: C.line, paddingBottom: 5 }}>
+          <Text style={S.small}>استفاده / C/N₀</Text><Text style={[S.small, { fontWeight: "800" }]}>ماهواره</Text>
+        </View>
+        {[...satellites].sort((a, b) => b.cn0DbHz - a.cn0DbHz).map((satellite) => <View key={`${satellite.constellation}-${satellite.svid}`} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: C.line, paddingVertical: 5 }}>
+          <Text style={[S.mono, { fontSize: 12 }]}>{satellite.usedInFix ? "Fix" : "—"} · {satellite.cn0DbHz.toFixed(1)} dB-Hz</Text>
+          <Text style={[S.body, { fontSize: 12 }]}>{satellite.constellation} {satellite.svid} · ارتفاع {satellite.elevationDegrees.toFixed(0)}°</Text>
+        </View>)}
+      </View> : null}
+    </Card>
 
     {message ? <View style={{ borderRadius: 13, padding: 12, backgroundColor: C.greenPale }}><Text style={S.body}>{message}</Text></View> : null}
 
@@ -170,7 +237,7 @@ export default function CaptureScreen() {
     </Card>
 
     <Card style={{ backgroundColor: "#EEF2ED" }}>
-      <View style={S.row}><Ionicons name="information-circle-outline" size={20} color={C.blue} /><Text style={[S.body, { flex: 1 }]}>RTK شمیم، همهٔ باندها و تعداد ماهواره‌ها فقط با گیرنده و adapter تأییدشده قابل گزارش‌اند؛ API گوشی این مقادیر را در اختیار این نسخه نمی‌گذارد.</Text></View>
+      <View style={S.row}><Ionicons name="information-circle-outline" size={20} color={C.blue} /><Text style={[S.body, { flex: 1 }]}>فهرست ماهواره و DOP از GNSS خود گوشی و فقط در بیلد Android پشتیبانی‌شده می‌آید؛ باندهای هر سیگنال یا RTK Fix گیرندهٔ بیرونی را ثابت نمی‌کند. DOP شاخص هندسه است، نه دقت برحسب متر.</Text></View>
     </Card>
   </Page>;
 }

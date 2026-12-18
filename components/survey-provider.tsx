@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { GeoPoint, SurveyShape } from "@/lib/surveying";
 import { isStoredSurvey } from "@/lib/survey-storage";
 
-type CurrentFix = { latitude: number; longitude: number; altitude: number | null; accuracy: number | null; capturedAt: string };
+type CurrentFix = { latitude: number; longitude: number; altitude: number | null; accuracy: number | null; speed?: number | null; capturedAt: string };
 type SurveyContextValue = {
   points: GeoPoint[];
   shapes: SurveyShape[];

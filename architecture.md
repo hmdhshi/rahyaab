@@ -21,11 +21,13 @@
 - `SurveyProvider` وضعیت پروژهٔ محلی (نقاط، هندسه‌ها و fix جاری) را نگه می‌دارد و با AsyncStorage پایدار می‌کند.
 - `lib/surveying.ts` توابع خالص تبدیل WGS84→UTM، فاصله، مساحت، ارزیابی کیفیت و serializerهای TXT/DXF/PDF HTML را فراهم می‌کند؛ این منطق مستقل از UI است.
 - Expo Location برای موقعیت پیش‌زمینهٔ سیستم‌عامل؛ Expo SecureStore برای تنظیمات NTRIP روی Android؛ Expo FileSystem/Sharing/Print برای تحویل خروجی.
+- داشبورد GPS از `Location.watchPositionAsync` برای fix/سرعت و `Location.watchHeadingAsync` برای heading قطب‌نما استفاده می‌کند؛ مسیر حرکت (course) با جهت دستگاه یکی نیست.
+- `modules/gnss-telemetry` یک Expo local native module محدود به Android است که `LocationManager.GnssStatus` را به UI می‌دهد؛ `lib/gnss-quality.ts` DOP را از ماهواره‌های `usedInFix` محاسبه می‌کند. Web/Expo Go یا دستگاه فاقد دادهٔ GNSS جزئیات را unavailable نشان می‌دهد؛ تغییر native برای استفاده نیازمند بیلد Android جدید است.
 - نقشهٔ نخست، نمای SVG آفلاین در فضای مختصات UTM است؛ به tile، اینترنت یا کلید نقشه وابسته نیست.
 - سرور/API و دیتابیس آمادهٔ starter فقط در پروژه باقی می‌مانند؛ این محصول محلی است و برای برداشت/تنظیمات به backend احتیاج ندارد.
 
 ## گیرندهٔ خارجی و NTRIP
-کد کنونی فرم امن تنظیمات، جداسازی state و پیام وضعیت را فراهم می‌کند. اتصال NTRIP عملیاتی باید در گام بعد با گیرندهٔ هدف طراحی شود: پروتکل caster، ارسال GGA، دریافت جریان RTCM، transport بلوتوث/BLE/USB و lifecycle اندروید، مجوزها، قطع‌ووصلی و آزمون fix. شمارندهٔ ماهواره‌ها، باندها و RTK Fix فقط وقتی نمایش داده شوند که adapter سخت‌افزاری داکیومنت‌شده مقدار واقعی بدهد.
+کد کنونی فرم امن تنظیمات، جداسازی state و پیام وضعیت را فراهم می‌کند. اتصال NTRIP عملیاتی باید در گام بعد با گیرندهٔ هدف طراحی شود: پروتکل caster، ارسال GGA، دریافت جریان RTCM، transport بلوتوث/BLE/USB و lifecycle اندروید، مجوزها، قطع‌ووصلی و آزمون fix. شمارندهٔ ماهوارهٔ خود گوشی از `GnssStatus` است و نباید با آمار گیرندهٔ بیرونی یا RTK Fix اشتباه شود؛ تعداد ماهواره‌های هر باند و وضعیت RTK فقط با adapter سخت‌افزاری داکیومنت‌شده قابل ادعاست.
 
 ## بررسی/تحویل
 - تست‌های واحد برای مرز UTM، inverse/مرجع، طول، مساحت، کنترل کیفیت و DXF.
