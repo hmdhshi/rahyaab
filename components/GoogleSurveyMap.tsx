@@ -1,6 +1,7 @@
 import Constants from "expo-constants";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import WebView, { type WebViewMessageEvent } from "react-native-webview";
 import type { GeoPoint } from "@/lib/surveying";
 
@@ -22,6 +23,7 @@ const NativeMapWebView = WebView as unknown as ComponentType<NativeMapWebViewPro
 type LatLng = { latitude: number; longitude: number };
 type Props = {
   initialCenter: LatLng | null;
+  currentLocation: LatLng | null;
   focusPoint?: LatLng | null;
   points: Pick<GeoPoint, "id" | "name" | "latitude" | "longitude">[];
   draftPoints: Pick<GeoPoint, "id" | "name" | "latitude" | "longitude">[];
@@ -54,7 +56,7 @@ function makeHtml(apiBaseUrl: string, browserKey: string, center: LatLng): strin
   </script></body></html>`;
 }
 
-export default function GoogleSurveyMap({ initialCenter, focusPoint, points, draftPoints, draftIsPolygon, drawMode, onMapTap, onLoadError }: Props) {
+export default function GoogleSurveyMap({ initialCenter, currentLocation, focusPoint, points, draftPoints, draftIsPolygon, drawMode, onMapTap, onLoadError }: Props) {
   const webView = useRef<WebView>(null);
   const setWebView = useCallback((instance: WebView | null) => { webView.current = instance; }, []);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -68,6 +70,11 @@ export default function GoogleSurveyMap({ initialCenter, focusPoint, points, dra
   const focusLatitude = focusPoint?.latitude;
   const focusLongitude = focusPoint?.longitude;
   const reportError = useCallback((message: string) => { setLoadError(message); onLoadError(message); }, [onLoadError]);
+  const focusCurrentLocation = () => {
+    if (!currentLocation) return;
+    const serialized = JSON.stringify(currentLocation).replace(/</g, "\\u003c");
+    webView.current?.injectJavaScript(`window.focusSurveyPoint&&window.focusSurveyPoint(${serialized});true;`);
+  };
   const configError = Platform.OS === "web" ? null : !browserKey ? "کلید مرورگری Google Maps در این build تنظیم نشده است." : !apiBaseUrl ? "نشانی پراکسی نقشه در build تنظیم نشده است؛ MANUS_API_URL لازم است." : !mapsOrigin ? "مبدأ مجاز WebView نقشه تنظیم نشده است." : null;
   const activeError = loadError ?? configError;
   useEffect(() => { if (configError) onLoadError(configError); }, [configError, onLoadError]);
@@ -100,7 +107,7 @@ export default function GoogleSurveyMap({ initialCenter, focusPoint, points, dra
     const draft = JSON.stringify(draftPoints).replace(/</g, "\\u003c");
     const focus = focusPoint ? JSON.stringify({ latitude: focusPoint.latitude, longitude: focusPoint.longitude }).replace(/</g, "\\u003c") : "null";
     webView.current?.injectJavaScript(`window.__surveyDrawMode=${drawMode};window.__surveyPoints=${serialized};window.__surveyDraft=${draft};window.__surveyPolygon=${draftIsPolygon};window.renderSurvey&&window.renderSurvey(window.__surveyPoints,window.__surveyDraft,window.__surveyPolygon);window.focusSurveyPoint&&window.focusSurveyPoint(${focus});true;`);
-  }} />{drawMode ? <View pointerEvents="none" style={{ position: "absolute", top: 8, left: 8, right: 8, padding: 7, borderRadius: 8, backgroundColor: "rgba(21,56,47,.88)" }}><Text style={{ color: "white", textAlign: "center", fontSize: 12 }}>روی نقشه بزنید تا نقطهٔ دستی ثبت شود</Text></View> : null}</View>;
+  }} /><Pressable onPress={focusCurrentLocation} disabled={!currentLocation} accessibilityRole="button" accessibilityLabel="رفتن به محل کنونی روی نقشه" accessibilityState={{ disabled: !currentLocation }} style={({ pressed }) => [{ position: "absolute", top: 8, right: 8, zIndex: 2, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#dce5df", elevation: 4, shadowColor: "#000000", shadowOpacity: 0.18, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, opacity: currentLocation ? 1 : 0.55 }, pressed && currentLocation ? { opacity: 0.78 } : null]}><Ionicons name="locate" size={17} color="#15382f" /><Text style={{ color: "#15382f", fontSize: 12, fontWeight: "800" }}>محل کنونی</Text></Pressable>{drawMode ? <View pointerEvents="none" style={{ position: "absolute", top: 8, left: 8, right: 132, padding: 7, borderRadius: 8, backgroundColor: "rgba(21,56,47,.88)" }}><Text style={{ color: "white", textAlign: "center", fontSize: 12 }}>روی نقشه بزنید تا نقطهٔ دستی ثبت شود</Text></View> : null}</View>;
 }
 
 function Fallback({ message }: { message: string }) { return <View style={{ minHeight: 100, justifyContent: "center", padding: 16, borderRadius: 14, backgroundColor: "#f3f4ed" }}><Text style={{ textAlign: "center", color: "#52665b", lineHeight: 22 }}>{message}</Text></View>; }
