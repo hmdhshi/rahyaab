@@ -84,6 +84,23 @@ describe("quality notices and exports", () => {
     expect(report).toContain("site");
   });
 
+  it("renders PDF XYZ with four-decimal UTM and annotates geometry segments and corner coordinates", () => {
+    const a = { ...point("a", 35.6892, 51.389, "A-1"), altitude: 123.4567 };
+    const b = { ...point("b", 35.6892, 51.39, "B-2"), altitude: 124.25 };
+    const line = { id: "line", name: "baseline", kind: "line" as const, pointIds: ["a", "b"] };
+    const report = buildReportHtml("XYZ report", [a, b], [line]);
+    const aUtm = toUTM(a.latitude, a.longitude);
+    expect(report).toContain("X · Easting");
+    expect(report).toContain("Y · Northing");
+    expect(report).toContain("Z · ارتفاع بیضوی");
+    expect(report).toContain(`${aUtm.easting.toFixed(4)} m`);
+    expect(report).toContain(`${aUtm.northing.toFixed(4)} m`);
+    expect(report).toContain(`X ${aUtm.easting.toFixed(4)} · Y ${aUtm.northing.toFixed(4)}`);
+    expect(report).toContain("Z 123.4567 m");
+    expect(report).toContain(`${shapeLength([a, b]).toFixed(2)} m`);
+    expect(report).toContain("X = Easting");
+  });
+
   it("handles persisted points outside UTM without aborting exports", () => {
     const valid = point("ok", 35.6892, 51.389, "valid");
     const legacy = point("legacy", 85, 20, "legacy-point");
