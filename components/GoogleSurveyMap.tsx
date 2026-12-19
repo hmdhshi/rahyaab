@@ -27,7 +27,7 @@ type Props = {
   drawMode: boolean;
   onMapTap: (latitude: number, longitude: number) => void;
   onLoadError: (message: string) => void;
-  height?: number | string;
+  height?: number | `${number}%`;
   recenterPosition?: LatLng | null;
 };
 const DEFAULT_CENTER = { latitude: 35.6892, longitude: 51.389 };
