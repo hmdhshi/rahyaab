@@ -34,7 +34,7 @@ export default function CaptureScreen(){
   setMessage(mode==="polygon"?"رأس "+p.name+" ثبت شد؛ "+(draftIds.length+1)+" رأس در ترسیم.":"نقطه "+p.name+" ثبت شد.");
  };
  const tapMap=(lat:number,lng:number)=>{if(mode!=="idle")addDraftPoint(lat,lng,"manual");};
- const recordGps=async()=>{const f=currentFix??await locate();if(!f)return;addDraftPoint(f.latitude,f.longitude,"phone",f);};
+ const recordGps=async()=>{const f=await locate();if(!f)return;addDraftPoint(f.latitude,f.longitude,"phone",f);};
  const begin=(next:Mode)=>{setDraftIds([]);autoShapeId.current=null;setMode(next);setMessage(next==="polygon"?"حالت ترسیم پلیگون فعال شد؛ برای افزودن رأس‌ها روی نقشه بزنید.":next==="point"?"حالت ثبت دستی فعال شد؛ محل نقطه را روی نقشه انتخاب کنید.":"");};
  const undoVertex=()=>{const id=draftIds[draftIds.length-1];if(!id){setMessage("رأسی برای بازگشت وجود ندارد.");return;}removePoint(id);setDraftIds(ids=>ids.slice(0,-1));setMessage("آخرین رأس از ترسیم حذف شد.");};
  const finishPolygon=()=>{if(draftIds.length<3){setMessage("برای تکمیل پلیگون حداقل ۳ رأس لازم است.");return;}setMode("idle");setDraftIds([]);autoShapeId.current=null;setMessage("پلیگون ذخیره شد؛ مساحت و محیط در بخش هندسه‌ها قابل مشاهده است.");};
