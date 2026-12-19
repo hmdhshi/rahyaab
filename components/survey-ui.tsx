@@ -4,32 +4,32 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type S
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export const C = {
-  bg: "#F1F5F4", paper: "#FFFFFF", ink: "#172E35", muted: "#71838A", line: "#DCE6E6",
-  green: "#147D78", greenDeep: "#123C43", greenPale: "#E4F3F1", lime: "#BDEBE0",
+  bg: "#F2F6F4", paper: "#FFFFFF", ink: "#142F34", muted: "#687C7D", line: "#DDE7E3",
+  green: "#0D817A", greenDeep: "#103B40", greenPale: "#E5F4F0", lime: "#C9E9D7",
   amber: "#A66A16", amberPale: "#FBF2E3", red: "#B84C53", redPale: "#FBEAEC", blue: "#397D91",
 };
 
 export const S = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },
-  scroll: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 18, gap: 10 },
+  scroll: { paddingHorizontal: 15, paddingTop: 12, paddingBottom: 24, gap: 13 },
   top: { marginBottom: 2, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  brandMark: { width: 35, height: 35, borderRadius: 12, backgroundColor: C.greenDeep, alignItems: "center", justifyContent: "center" },
+  brandMark: { width: 42, height: 42, borderRadius: 14, backgroundColor: C.greenDeep, alignItems: "center", justifyContent: "center" },
   eyebrow: { color: C.green, fontSize: 10, fontWeight: "900", letterSpacing: 1.1, textAlign: "right", writingDirection: "rtl" },
-  title: { color: C.ink, fontSize: 21, lineHeight: 27, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
+  title: { color: C.ink, fontSize: 23, lineHeight: 30, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
   subtitle: { color: C.muted, fontSize: 12, lineHeight: 18, textAlign: "right", writingDirection: "rtl" },
-  card: { backgroundColor: C.paper, borderColor: C.line, borderWidth: 1, borderRadius: 16, padding: 12, gap: 9, shadowColor: "#183D43", shadowOpacity: 0.035, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
-  cardDark: { backgroundColor: C.greenDeep, borderColor: C.greenDeep, borderWidth: 1, borderRadius: 17, padding: 14, gap: 10 },
+  card: { backgroundColor: C.paper, borderColor: C.line, borderWidth: 1, borderRadius: 19, padding: 15, gap: 12, shadowColor: "#183D43", shadowOpacity: 0.045, shadowRadius: 12, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  cardDark: { backgroundColor: C.greenDeep, borderColor: C.greenDeep, borderWidth: 1, borderRadius: 20, padding: 17, gap: 13 },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
-  sectionTitle: { color: C.ink, fontSize: 14, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
+  sectionTitle: { color: C.ink, fontSize: 15, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
   body: { color: C.ink, fontSize: 13, lineHeight: 20, textAlign: "right", writingDirection: "rtl" },
   small: { color: C.muted, fontSize: 12, lineHeight: 18, textAlign: "right", writingDirection: "rtl" },
   mono: { color: C.ink, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"], textAlign: "left", writingDirection: "ltr" },
-  button: { minHeight: 41, borderRadius: 12, paddingHorizontal: 14, backgroundColor: C.green, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
+  button: { minHeight: 47, borderRadius: 14, paddingHorizontal: 14, backgroundColor: C.green, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
   buttonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14, textAlign: "center", writingDirection: "rtl" },
-  buttonSecondary: { minHeight: 39, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, backgroundColor: C.paper, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 7 },
+  buttonSecondary: { minHeight: 45, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, backgroundColor: C.paper, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 7 },
   buttonSecondaryText: { color: C.ink, fontWeight: "700", fontSize: 13, textAlign: "center", writingDirection: "rtl" },
   pill: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 100, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5 },
-  input: { minHeight: 44, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10, color: C.ink, fontSize: 15, backgroundColor: C.paper },
+  input: { minHeight: 49, borderWidth: 1, borderColor: C.line, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 10, color: C.ink, fontSize: 15, backgroundColor: C.paper },
   divider: { height: 1, backgroundColor: C.line, width: "100%" },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
 });
