@@ -4,32 +4,32 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type S
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export const C = {
-  bg: "#F3F6F5", paper: "#FFFFFF", ink: "#172E35", muted: "#71838A", line: "#E0E8E9",
+  bg: "#F1F5F4", paper: "#FFFFFF", ink: "#172E35", muted: "#71838A", line: "#DCE6E6",
   green: "#147D78", greenDeep: "#123C43", greenPale: "#E4F3F1", lime: "#BDEBE0",
   amber: "#A66A16", amberPale: "#FBF2E3", red: "#B84C53", redPale: "#FBEAEC", blue: "#397D91",
 };
 
 export const S = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },
-  scroll: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 22, gap: 12 },
+  scroll: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 18, gap: 10 },
   top: { marginBottom: 2, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  brandMark: { width: 38, height: 38, borderRadius: 13, backgroundColor: C.greenDeep, alignItems: "center", justifyContent: "center" },
+  brandMark: { width: 35, height: 35, borderRadius: 12, backgroundColor: C.greenDeep, alignItems: "center", justifyContent: "center" },
   eyebrow: { color: C.green, fontSize: 10, fontWeight: "900", letterSpacing: 1.1, textAlign: "right", writingDirection: "rtl" },
-  title: { color: C.ink, fontSize: 23, lineHeight: 29, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
+  title: { color: C.ink, fontSize: 21, lineHeight: 27, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
   subtitle: { color: C.muted, fontSize: 12, lineHeight: 18, textAlign: "right", writingDirection: "rtl" },
-  card: { backgroundColor: C.paper, borderColor: C.line, borderWidth: 1, borderRadius: 18, padding: 14, gap: 10, shadowColor: "#183D43", shadowOpacity: 0.045, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
-  cardDark: { backgroundColor: C.greenDeep, borderColor: C.greenDeep, borderWidth: 1, borderRadius: 18, padding: 16, gap: 11 },
+  card: { backgroundColor: C.paper, borderColor: C.line, borderWidth: 1, borderRadius: 16, padding: 12, gap: 9, shadowColor: "#183D43", shadowOpacity: 0.035, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  cardDark: { backgroundColor: C.greenDeep, borderColor: C.greenDeep, borderWidth: 1, borderRadius: 17, padding: 14, gap: 10 },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
-  sectionTitle: { color: C.ink, fontSize: 15, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
-  body: { color: C.ink, fontSize: 14, lineHeight: 21, textAlign: "right", writingDirection: "rtl" },
+  sectionTitle: { color: C.ink, fontSize: 14, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
+  body: { color: C.ink, fontSize: 13, lineHeight: 20, textAlign: "right", writingDirection: "rtl" },
   small: { color: C.muted, fontSize: 12, lineHeight: 18, textAlign: "right", writingDirection: "rtl" },
   mono: { color: C.ink, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"], textAlign: "left", writingDirection: "ltr" },
-  button: { minHeight: 44, borderRadius: 13, paddingHorizontal: 14, backgroundColor: C.green, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
+  button: { minHeight: 41, borderRadius: 12, paddingHorizontal: 14, backgroundColor: C.green, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
   buttonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14, textAlign: "center", writingDirection: "rtl" },
-  buttonSecondary: { minHeight: 42, borderRadius: 13, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, backgroundColor: C.paper, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 7 },
+  buttonSecondary: { minHeight: 39, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, backgroundColor: C.paper, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 7 },
   buttonSecondaryText: { color: C.ink, fontWeight: "700", fontSize: 13, textAlign: "center", writingDirection: "rtl" },
-  pill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 100, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5 },
-  input: { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 13, paddingVertical: 10, color: C.ink, fontSize: 15, backgroundColor: C.paper },
+  pill: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 100, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5 },
+  input: { minHeight: 44, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10, color: C.ink, fontSize: 15, backgroundColor: C.paper },
   divider: { height: 1, backgroundColor: C.line, width: "100%" },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
 });
@@ -95,11 +95,11 @@ export function AppButton({ label, onPress, icon, variant = "primary", disabled,
   </Pressable>;
 }
 export function Metric({ label, value, unit, style }: { label: string; value: string; unit?: string; style?: StyleProp<ViewStyle> }) {
-  return <View style={[{ flex: 1, borderRadius: 15, backgroundColor: "#F4F6F1", padding: 13, gap: 4 }, style]}>
+  return <View style={[{ flex: 1, borderRadius: 13, backgroundColor: "#F4F6F1", padding: 10, gap: 4 }, style]}>
     <Text style={S.small}>{label}</Text>
     <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "flex-end", gap: 4 }}>
       {unit ? <Text style={{ color: C.muted, fontSize: 11 }}>{unit}</Text> : null}
-      <Text style={[S.mono, { fontSize: 18 }]}>{value}</Text>
+      <Text style={[S.mono, { fontSize: 16 }]}>{value}</Text>
     </View>
   </View>;
 }
