@@ -132,7 +132,7 @@ const utmForPoints = (points: GeoPoint[]) => points.map((point) => ({
 export function buildTextExport(points: GeoPoint[], shapes: SurveyShape[]): string {
   const rows = ["# RAHYAAB | WGS84 + UTM (meters)", "# Vertical height is ellipsoidal GNSS height when supplied; vertical datum/geoid conversion is unknown.", "# DOP/satellite/RTK are not persisted per point in this version; values are UNAVAILABLE, not inferred.", "name\tlatitude\tlongitude\teasting_m\tnorthing_m\tzone\tband\tutm_status\theight_ellipsoid_m\theight_datum\thorizontal_accuracy_m\tvertical_accuracy_m\thdop\tvdop\tpdop\tused_satellites\trtk_solution\tposition_source\tcaptured_at"];
   for (const { point, utm } of utmForPoints(points)) {
-    rows.push([safe(point.name), point.latitude.toFixed(8), point.longitude.toFixed(8), utm?.easting.toFixed(3) ?? "", utm?.northing.toFixed(3) ?? "", utm?.zone ?? "", utm?.band ?? "", utm ? "VALID" : "OUTSIDE_UTM", point.altitude == null ? "" : point.altitude.toFixed(3), point.altitude == null ? "UNKNOWN" : "ELLIPSOIDAL", point.accuracy == null ? "" : point.accuracy.toFixed(2), "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", point.source, point.capturedAt].join("\t"));
+    rows.push([safe(point.name), point.latitude.toFixed(8), point.longitude.toFixed(8), utm?.easting.toFixed(4) ?? "", utm?.northing.toFixed(4) ?? "", utm?.zone ?? "", utm?.band ?? "", utm ? "VALID" : "OUTSIDE_UTM", point.altitude == null ? "" : point.altitude.toFixed(3), point.altitude == null ? "UNKNOWN" : "ELLIPSOIDAL", point.accuracy == null ? "" : point.accuracy.toFixed(2), "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", point.source, point.capturedAt].join("\t"));
   }
   rows.push("", "# geometries", "name\ttype\tvertices\tlength_m\tarea_m2\tpoint_ids\tstatus");
   const pointsById = new Map(points.map((point) => [point.id, point]));
@@ -182,7 +182,7 @@ export function buildDxf(points: GeoPoint[], shapes: SurveyShape[]): string {
 }
 
 export function buildReportHtml(projectName: string, points: GeoPoint[], shapes: SurveyShape[]): string {
-  const pointRows = utmForPoints(points).map(({ point, utm }) => `<tr><td>${escapeHtml(point.name)}</td><td>${point.latitude.toFixed(7)}, ${point.longitude.toFixed(7)}</td><td>${utm ? `${utm.easting.toFixed(3)} E<br/>${utm.northing.toFixed(3)} N · ${utm.zone}${utm.band}` : "خارج از بازهٔ UTM"}</td><td>${point.accuracy == null ? "—" : `${point.accuracy.toFixed(1)} m`}</td></tr>`).join("");
+  const pointRows = utmForPoints(points).map(({ point, utm }) => `<tr><td>${escapeHtml(point.name)}</td><td>${point.latitude.toFixed(7)}, ${point.longitude.toFixed(7)}</td><td>${utm ? `${utm.easting.toFixed(4)} E<br/>${utm.northing.toFixed(4)} N · ${utm.zone}${utm.band}` : "خارج از بازهٔ UTM"}</td><td>${point.accuracy == null ? "—" : `${point.accuracy.toFixed(1)} m`}</td></tr>`).join("");
   const byId = new Map(points.map((point) => [point.id, point]));
   const shapeRows = shapes.map((shape) => {
     const members = shape.pointIds.map((id) => byId.get(id)).filter((point): point is GeoPoint => Boolean(point));
