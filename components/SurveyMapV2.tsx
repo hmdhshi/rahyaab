@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import WebView, { type WebViewMessageEvent } from "react-native-webview";
 import type { GeoPoint, SurveyShape } from "@/lib/surveying";
@@ -45,7 +45,7 @@ export default function GoogleSurveyMap({ initialCenter, points, draftPoints, sh
  useEffect(()=>{inject("window.setDrawMode&&window.setDrawMode("+(drawMode?"true":"false")+")");},[drawMode,inject]);
  useEffect(()=>{if(recenterPosition)inject("window.centerMap&&window.centerMap("+recenterPosition.latitude+","+recenterPosition.longitude+")");},[recenterPosition,inject]);
  const handleMessage=(event:WebViewMessageEvent)=>{try{const m=JSON.parse(event.nativeEvent.data) as {type?:string;latitude?:number;longitude?:number;message?:string};if(m.type==="tap"&&Number.isFinite(m.latitude)&&Number.isFinite(m.longitude))onMapTap(m.latitude!,m.longitude!);if(m.type==="google-ready")setGoogleStatus("ready");if(m.type==="google-loading")setGoogleStatus("loading");if(m.type==="google-missing"){setGoogleStatus("missing");onLoadError("کلید Google Maps JavaScript API در تنظیمات ساخت برنامه ثبت نشده است؛ برای فعال‌سازی، Secret با نام MANUS_API_BROWSER_KEY لازم است.");}if(m.type==="google-error"){setGoogleStatus("error");onLoadError("Google Maps بارگذاری نشد؛ کلید API، فعال‌بودن Maps JavaScript API و محدودیت‌های دسترسی کلید را بررسی کنید. نقشه OSM فعال است.");}if(m.type==="error")onLoadError(m.message||"بارگذاری نقشه ناموفق بود.");}catch{onLoadError("پاسخ نقشه قابل خواندن نبود.");}};
- const selectBase=(next:string)=>{setBase(next);if(next!=="osm"&&googleStatus==="missing"){onLoadError("برای Google Maps باید کلید Google Maps JavaScript API در تنظیمات ساخت Android ثبت شده باشد. نقشه OpenStreetMap در دسترس است.");return;}inject("window.setBase&&window.setBase("+JSON.stringify(next)+")");};
+
  if(Platform.OS==="web")return <View style={{height,backgroundColor:"#e9efed",alignItems:"center",justifyContent:"center",padding:18}}><Ionicons name="map-outline" size={30} color="#123c43"/><Text style={{color:"#123c43",fontWeight:"800",marginTop:8}}>نقشه میدانی در نسخه Android</Text><Text style={{color:"#647773",textAlign:"center",marginTop:5,lineHeight:20}}>برای ثبت موقعیت، ترسیم و انتخاب لایه نقشه از نسخه Android استفاده کنید.</Text></View>;
  return <View style={{height,backgroundColor:"#e9efed",overflow:"hidden",borderRadius:16}}>
  <NativeMapWebView ref={(instance)=>{webView.current=instance;}} originWhitelist={["https://*","about:blank"]} source={{html,baseUrl:mapBaseUrl}} javaScriptEnabled domStorageEnabled onMessage={handleMessage} onError={()=>onLoadError("بارگذاری نقشه با خطا روبه‌رو شد؛ اتصال اینترنت را بررسی کنید.")} onHttpError={()=>onLoadError("سرور نقشه پاسخ خطا داد؛ نقشه پایه را بررسی کنید.")} onLoadEnd={()=>{setWebReady(true);webView.current?.injectJavaScript("window.renderSurvey&&window.renderSurvey("+JSON.stringify(data)+");window.setDrawMode&&window.setDrawMode("+(drawMode?"true":"false")+");true;");}} style={{flex:1}}/>
