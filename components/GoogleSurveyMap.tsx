@@ -8,7 +8,7 @@ import { isUTMDomainValid, toUTM } from "@/lib/surveying";
 type NativeMapWebViewProps = {
   ref?: (instance: WebView | null) => void;
   originWhitelist: string[];
-  source: { html: string };
+  source: { html: string; baseUrl?: string };
   javaScriptEnabled: boolean;
   domStorageEnabled: boolean;
   onMessage: (event: WebViewMessageEvent) => void;
@@ -37,6 +37,7 @@ type Props = {
 };
 const DEFAULT_CENTER = { latitude: 35.6892, longitude: 51.389 };
 const googleKey = String(Constants.expoConfig?.extra?.googleMapsBrowserKey ?? "");
+const mapBaseUrl = String(Constants.expoConfig?.extra?.mapsOrigin ?? "https://rahyaab-mjbhaz5u.manus.space");
 
 function makeHtml(center: LatLng, apiKey: string): string {
   const safeCenter = JSON.stringify(center).replace(/</g, "\\u003c");
@@ -122,7 +123,7 @@ export default function GoogleSurveyMap({ initialCenter, points, draftPoints, sh
   };
   if (Platform.OS === "web") return <View style={{ flex: 1, minHeight: 240, justifyContent: "center", alignItems: "center", backgroundColor: "#e8eee8", padding: 18 }}><Text style={{ color: "#52665b", textAlign: "center", lineHeight: 22 }}>نقشهٔ تعاملی در نسخهٔ وب هنوز فعال نیست. در Android لایهٔ OpenStreetMap و در صورت تنظیم کلید API، لایهٔ رسمی Google Maps در دسترس است.</Text></View>;
   if (loadError) return <View style={{ height, justifyContent: "center", padding: 18, backgroundColor: "#f3f4ed" }}><Text style={{ textAlign: "center", color: "#52665b" }}>{loadError}</Text></View>;
-  return <View style={{ height, overflow: "hidden", backgroundColor: "#e8eee8" }}><NativeMapWebView ref={(instance) => { webView.current = instance; }} originWhitelist={["https://*", "about:blank"]} source={{ html }} javaScriptEnabled domStorageEnabled onMessage={handleMessage} onError={() => reportError("بارگذاری نقشه ناموفق بود؛ اینترنت را بررسی کنید.")} onHttpError={() => reportError("سرور نقشه پاسخ خطا داد؛ اتصال اینترنت را بررسی کنید.")} style={{ flex: 1 }} onLoadEnd={() => {
+  return <View style={{ height, overflow: "hidden", backgroundColor: "#e8eee8" }}><NativeMapWebView ref={(instance) => { webView.current = instance; }} originWhitelist={["https://*", "about:blank"]} source={{ html, baseUrl: mapBaseUrl }} javaScriptEnabled domStorageEnabled onMessage={handleMessage} onError={() => reportError("بارگذاری نقشه ناموفق بود؛ اینترنت را بررسی کنید.")} onHttpError={() => reportError("سرور نقشه پاسخ خطا داد؛ اتصال اینترنت را بررسی کنید.")} style={{ flex: 1 }} onLoadEnd={() => {
     webView.current?.injectJavaScript(`window.setSurveyDrawMode&&window.setSurveyDrawMode(${drawMode});window.renderSurvey&&window.renderSurvey(${JSON.stringify(mapData.points)},${JSON.stringify(mapData.draft)},${draftIsPolygon},${JSON.stringify(mapData.shapes)},${JSON.stringify(mapData.fix)},${JSON.stringify(mapData.fixLabel)});${recenterPosition ? `window.centerSurveyMap&&window.centerSurveyMap(${recenterPosition.latitude},${recenterPosition.longitude});` : ""}true;`);
   }} /></View>;
 }
