@@ -182,7 +182,7 @@ export function buildDxf(points: GeoPoint[], shapes: SurveyShape[]): string {
 }
 
 export function buildReportHtml(projectName: string, points: GeoPoint[], shapes: SurveyShape[]): string {
-  const pointRows = utmForPoints(points).map(({ point, utm }) => `<tr><td>${escapeHtml(point.name)}</td><td>${utm ? utm.easting.toFixed(4) : "—"}</td><td>${utm ? utm.northing.toFixed(4) : "—"}</td><td>${point.altitude == null ? "—" : point.altitude.toFixed(3)}</td><td>${point.source === "phone" ? "GPS گوشی" : "دستی"}</td></tr>`).join("");
+  const pointRows = utmForPoints(points).map(({ point, utm }) => `<tr><td>${escapeHtml(point.name)}</td><td>${utm ? utm.easting.toFixed(4) : "خارج از بازهٔ UTM"}</td><td>${utm ? utm.northing.toFixed(4) : "خارج از بازهٔ UTM"}</td><td>${point.altitude == null ? "—" : point.altitude.toFixed(3)}</td><td>${point.source === "phone" ? "GPS گوشی" : "دستی"}</td></tr>`).join("");
   const byId = new Map(points.map((point) => [point.id, point]));
   const shapeRows = shapes.map((shape) => {
     const members = shape.pointIds.map((id) => byId.get(id)).filter((point): point is GeoPoint => Boolean(point));
