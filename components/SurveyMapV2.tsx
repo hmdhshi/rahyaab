@@ -17,7 +17,7 @@ const mapBaseUrl = String(Constants.expoConfig?.extra?.mapsOrigin ?? "https://ra
 
 function makeHtml(center: LatLng): string {
  const c=JSON.stringify(center).replace(/</g,"\\u003c");
- return \`<!doctype html><html lang="fa"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+ return `<!doctype html><html lang="fa"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 html,body,#map{height:100%;width:100%;margin:0;padding:0;background:#e9efed;font-family:Arial,sans-serif}
 .toolbar{position:absolute;z-index:1000;top:10px;left:8px;right:8px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
@@ -36,7 +36,7 @@ html,body,#map{height:100%;width:100%;margin:0;padding:0;background:#e9efed;font
 <div class="status" id="status">تصویر ماهواره‌ای · منابع Esri</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
 (function(){
-var center=\${c},map=null,bases={},refLayer=null,active="sat",points=[],shapes=[],draft=[],drawMode=false,edges=false,last=null;
+var center=${c},map=null,bases={},refLayer=null,active="sat",points=[],shapes=[],draft=[],drawMode=false,edges=false,last=null;
 function send(type,data){try{window.ReactNativeWebView.postMessage(JSON.stringify(Object.assign({type:type},data||{})));}catch(e){}}
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
 function hav(a,b){var r=Math.PI/180,dl=(b.latitude-a.latitude)*r,dn=(b.longitude-a.longitude)*r,x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.latitude*r)*Math.cos(b.latitude*r)*Math.sin(dn/2)*Math.sin(dn/2);return 12742017.6*Math.asin(Math.sqrt(Math.min(1,x)));}
@@ -64,7 +64,7 @@ refLayer=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Refer
 map.on("click",function(e){if(drawMode)send("tap",{latitude:e.latlng.lat,longitude:e.latlng.lng});});map.on("tileerror",function(){send("tile-error",{layer:active});});bases.sat.addTo(map);send("ready");}
 init();
 })();
-</script></body></html>\`;
+</script></body></html>`;
 }
 
 export default function GoogleSurveyMap({ initialCenter, points, draftPoints, shapes = [], draftIsPolygon, drawMode, onMapTap, onLoadError, height = 320, recenterPosition = null, currentFix = null, fixLabel = "GPS گوشی" }: Props) {
