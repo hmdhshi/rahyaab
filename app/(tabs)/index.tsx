@@ -13,9 +13,9 @@ function fixFromLocation(position: Location.LocationObject): CurrentFix {
   return { latitude: position.coords.latitude, longitude: position.coords.longitude, altitude: position.coords.altitude, accuracy: position.coords.accuracy, speed: position.coords.speed, capturedAt: new Date(position.timestamp).toISOString() };
 }
 function ToolButton({ icon, label, active, onPress, disabled = false }: { icon: keyof typeof Ionicons.glyphMap; label: string; active?: boolean; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ width: 58, minHeight: 60, borderRadius: 19, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: active ? C.greenDeep : "rgba(255,255,255,.97)", borderWidth: 1, borderColor: active ? C.lime : "#E1E9E2", opacity: disabled ? 0.45 : pressed ? 0.76 : 1, elevation: 6, shadowColor: "#17382F", shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } })}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ width: 54, minHeight: 55, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 3, backgroundColor: active ? C.greenDeep : "rgba(255,255,255,.97)", borderWidth: 1, borderColor: active ? C.lime : "#E1E9E2", opacity: disabled ? 0.45 : pressed ? 0.76 : 1, elevation: 6, shadowColor: "#17382F", shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } })}>
     <Ionicons name={icon} size={22} color={active ? "#FFFFFF" : C.greenDeep} />
-    <Text style={{ color: active ? "#FFFFFF" : C.greenDeep, fontSize: 9, fontWeight: "800" }}>{label}</Text>
+    <Text style={{ color: active ? "#FFFFFF" : C.greenDeep, fontSize: 8, fontWeight: "900" }}>{label}</Text>
   </Pressable>;
 }
 export default function CaptureScreen() {
@@ -128,15 +128,15 @@ export default function CaptureScreen() {
 
   return <View style={{ flex: 1, backgroundColor: "#E8EEE8" }}>
     <GoogleSurveyMap initialCenter={mapCenter} points={mapPoints} draftPoints={draftPoints.length >= 3 ? [] : draftPoints} shapes={shapes} draftIsPolygon={true} drawMode={mode !== "off"} onMapTap={mapTap} onLoadError={setMapError} height="100%" recenterPosition={recenterPosition} currentFix={currentFix} fixLabel={mapFixLabel} />
-    <View pointerEvents="box-none" style={{ position: "absolute", top: 10, left: 12, right: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-      <View style={{ backgroundColor: "rgba(21,56,47,.94)", paddingHorizontal: 13, paddingVertical: 10, borderRadius: 17, gap: 3, borderWidth: 1, borderColor: "rgba(255,255,255,.16)" }}>
+    <View pointerEvents="box-none" style={{ position: "absolute", top: 8, left: 10, right: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <View style={{ backgroundColor: "rgba(21,56,47,.94)", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 15, gap: 3, borderWidth: 1, borderColor: "rgba(255,255,255,.16)" }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", textAlign: "right" }}>رَه‌یاب · برداشت</Text><InfoTip title="راهنمای صفحه برداشت" body="ابزارهای کنار نقشه برای مکان‌یابی، ثبت نقطه، ثبت دستی و ترسیم پلیگون هستند. برای ساخت پلیگون، حالت پلیگون را فعال کنید و رأس‌ها را روی نقشه ثبت کنید؛ از رأس سوم به بعد پلیگون و مساحت/محیط آن خودکار ذخیره و به‌روزرسانی می‌شود. دکمه حذف آخرین، نقطه آخر را برمی‌گرداند. مختصات زنده از منبع موقعیت فعلی دستگاه می‌آید." /></View>
         <Text style={{ color: "#C9D9D0", fontSize: 10, textAlign: "right" }}>{`${watching ? "موقعیت‌یابی زنده" : "موقعیت‌یابی"} · فیکس: GPS گوشی${ntripStatus === "receiving" ? " · NTRIP در حال دریافت (بدون تأیید RTK)" : ""}`}</Text>
       </View>
       <Pressable onPress={() => router.push("/(tabs)/receiver")} style={{ width: 43, height: 43, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", elevation: 4 }}><Ionicons name="radio-outline" size={21} color={C.greenDeep} /></Pressable>
     </View>
 
-    <View pointerEvents="box-none" style={{ position: "absolute", right: 10, top: "27%", gap: 9, alignItems: "center" }}>
+    <View pointerEvents="box-none" style={{ position: "absolute", right: 10, top: "25%", gap: 7, alignItems: "center" }}>
       <ToolButton icon="locate" label="مکان من" onPress={() => { void captureOnce().then((fix) => { if (fix) setRecenterPosition({ latitude: fix.latitude, longitude: fix.longitude }); }); }} disabled={busy} />
       <ToolButton icon="add-circle" label="ثبت نقطه" onPress={() => { void recordPoint(); }} disabled={!ready || busy} />
       <ToolButton icon="hand-left-outline" label="نقطه دستی" active={mode === "manual"} onPress={() => { setDraftIds([]); setMode((value) => value === "manual" ? "off" : "manual"); }} />
@@ -147,8 +147,8 @@ export default function CaptureScreen() {
       <ToolButton icon="options-outline" label="ابزارها" onPress={() => router.push("/(tabs)/map")} />
     </View>
 
-    <View pointerEvents="box-none" style={{ position: "absolute", left: 12, right: 82, bottom: 12, gap: 7 }}>
-      <View style={{ backgroundColor: "rgba(18,48,40,.96)", borderRadius: 20, padding: 13, gap: 8, borderWidth: 1, borderColor: "rgba(255,255,255,.14)", elevation: 8 }}>
+    <View pointerEvents="box-none" style={{ position: "absolute", left: 12, right: 82, bottom: 10, gap: 6 }}>
+      <View style={{ backgroundColor: "rgba(18,48,40,.96)", borderRadius: 17, padding: 11, gap: 7, borderWidth: 1, borderColor: "rgba(255,255,255,.14)", elevation: 8 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Text style={{ color: "#D5E4DB", fontSize: 10 }}>{points.length} نقطه · {shapes.length} هندسه</Text><InfoTip title="وضعیت پروژه" body="تعداد نقاط و هندسه‌های ذخیره‌شده در پروژه جاری را نشان می‌دهد. رأس‌های پلیگون در حال ترسیم تا زمان ذخیره، پیش‌نویس هستند." /></View>
           <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "800" }}>{mode === "polygon" ? `رأس‌های پلیگون: ${draftIds.length}` : mode === "manual" ? "روی نقشه بزنید تا نقطه ثبت شود" : "آمادهٔ برداشت"}</Text>
@@ -161,7 +161,7 @@ export default function CaptureScreen() {
         </View> : <Text style={{ color: "#FFFFFF", textAlign: "right", fontSize: 11 }}>برای نمایش مختصات، موقعیت را دریافت کنید.</Text>}
         {busy ? <ActivityIndicator color={C.lime} /> : null}
       </View>
-      {message || storageError || mapError ? <View style={{ backgroundColor: "#FFFFFF", borderRadius: 12, padding: 9 }}><Text style={{ color: C.greenDeep, fontSize: 11, textAlign: "right" }}>{message || storageError || mapError}</Text></View> : null}
+      {message || storageError || mapError ? <View style={{ backgroundColor: "#FFFFFF", borderRadius: 11, padding: 8 }}><Text style={{ color: C.greenDeep, fontSize: 11, textAlign: "right" }}>{message || storageError || mapError}</Text></View> : null}
     </View>
     <View pointerEvents="none" style={{ position: "absolute", top: "16%", left: 13, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,.92)", alignItems: "center", justifyContent: "center" }}>
       <Text style={{ color: "#B23A32", fontWeight: "900", fontSize: 11 }}>N</Text><Ionicons name="arrow-up" size={18} color={C.greenDeep} />
