@@ -130,7 +130,7 @@ const utmForPoints = (points: GeoPoint[]) => points.map((point) => ({
 }));
 
 export function buildTextExport(points: GeoPoint[], shapes: SurveyShape[]): string {
-  const rows = ["# RAHYAAB | WGS84 + UTM (meters)", "# Vertical height is ellipsoidal GNSS height when supplied; vertical datum/geoid conversion is unknown.", "# DOP/satellite/RTK are not persisted per point in this version; values are UNAVAILABLE, not inferred.", "name\tlatitude\tlongitude\teasting_m\tnorthing_m\tzone\tband\tutm_status\theight_ellipsoid_m\theight_datum\thorizontal_accuracy_m\tvertical_accuracy_m\thdop\tvdop\tpdop\tused_satellites\trtk_solution\tposition_source\tcaptured_at"];
+  const rows = ["# RAHYAAB | WGS84 + UTM (meters)", "# Z is the height reported by the phone location API; vertical datum is UNKNOWN unless an external GNSS receiver supplies an explicit ellipsoidal height.", "# DOP/satellite/RTK are not persisted per point in this version; values are UNAVAILABLE, not inferred.", "name\tlatitude\tlongitude\teasting_m\tnorthing_m\tzone\tband\tutm_status\theight_gnss_reported_m\theight_datum\thorizontal_accuracy_m\tvertical_accuracy_m\thdop\tvdop\tpdop\tused_satellites\trtk_solution\tposition_source\tcaptured_at"];
   for (const { point, utm } of utmForPoints(points)) {
     rows.push([safe(point.name), point.latitude.toFixed(8), point.longitude.toFixed(8), utm?.easting.toFixed(4) ?? "", utm?.northing.toFixed(4) ?? "", utm?.zone ?? "", utm?.band ?? "", utm ? "VALID" : "OUTSIDE_UTM", point.altitude == null ? "" : point.altitude.toFixed(3), "UNKNOWN", point.accuracy == null ? "" : point.accuracy.toFixed(2), "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", "UNAVAILABLE", point.source, point.capturedAt].join("\t"));
   }
