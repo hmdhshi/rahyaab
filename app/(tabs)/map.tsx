@@ -1,15 +1,11 @@
 import { useMemo, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useSurvey } from "@/components/survey-provider";
 import { C, S, Page, Card, Badge, SectionTitle, AppButton, StorageNotice } from "@/components/survey-ui";
 import { isUTMDomainValid, toUTM, shapeLength, polygonAreaSquareMeters } from "@/lib/surveying";
-function RowAction({label,icon,onPress,selected=false}:{label:string;icon:keyof typeof Ionicons.glyphMap;onPress:()=>void;selected?:boolean}){
- return <Pressable onPress={onPress} style={{flexDirection:"row",alignItems:"center",gap:8,padding:10,borderRadius:12,backgroundColor:selected?"#e4f3f1":"#f5f7f5",borderWidth:1,borderColor:selected?"#147d78":"#e0e8e5"}}><Ionicons name={icon} size={17} color={selected?"#147d78":"#647773"}/><Text style={{fontSize:12,fontWeight:"800",color:"#123c43"}}>{label}</Text></Pressable>;
-}
 export default function GeometryScreen(){
- const {points,shapes,createShape,removePoint,addPoint,storageError,ready}=useSurvey();
+ const {points,shapes,createShape,removePoint,addPoint,storageError}=useSurvey();
  const [selected,setSelected]=useState<string[]>([]),[manualOpen,setManualOpen]=useState(false),[lat,setLat]=useState(""),[lng,setLng]=useState(""),[name,setName]=useState("");
  const validPoints=useMemo(()=>points.filter(p=>isUTMDomainValid(p.latitude,p.longitude)),[points]);
  const make=(kind:"line"|"polygon")=>{const needed=kind==="line"?2:3;if(selected.length<needed){Alert.alert("نقاط کافی نیست","برای خط حداقل ۲ و برای پلیگون حداقل ۳ نقطه انتخاب کنید.");return;}const result=createShape(kind,selected);if(result){setSelected([]);Alert.alert("هندسه ساخته شد",result.name+" با "+result.pointIds.length+" رأس ایجاد شد.");}};
