@@ -31,23 +31,33 @@ export default function CaptureScreen() {
   const [mapCenter, setMapCenter] = useState<{ latitude: number; longitude: number } | null>(() => currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude } : points[0] ? { latitude: points[0].latitude, longitude: points[0].longitude } : null);
   const [recenterPosition, setRecenterPosition] = useState<{ latitude: number; longitude: number } | null>(null);
   const subscription = useRef<Location.LocationSubscription | null>(null);
+  const hasInitializedMap = useRef(Boolean(mapCenter));
   const compact = width < 390;
   const mapPoints = points;
   const draftPoints = useMemo(() => draftIds.map((id) => points.find((point) => point.id === id)).filter((point): point is NonNullable<typeof point> => Boolean(point)), [draftIds, points]);
   const utm = currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude) ? toUTM(currentFix.latitude, currentFix.longitude) : null;
+  const applyFix = useCallback((fix: CurrentFix) => {
+    setCurrentFix(fix);
+    if (!hasInitializedMap.current) {
+      hasInitializedMap.current = true;
+      const next = { latitude: fix.latitude, longitude: fix.longitude };
+      setMapCenter(next);
+      setRecenterPosition(next);
+    }
+  }, [setCurrentFix]);
 
   useEffect(() => () => subscription.current?.remove(), []);
-  useEffect(() => { if (!mapCenter && currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude)) { const next = { latitude: currentFix.latitude, longitude: currentFix.longitude }; setMapCenter(next); setRecenterPosition(next); } }, [mapCenter, currentFix]);
+
   const startWatch = useCallback(async () => {
     if (subscription.current) return;
     try {
       subscription.current = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 1, timeInterval: 1000 }, (position) => {
         const fix = fixFromLocation(position);
-        if (isUTMDomainValid(fix.latitude, fix.longitude)) setCurrentFix(fix);
+        if (isUTMDomainValid(fix.latitude, fix.longitude)) applyFix(fix);
       });
       setWatching(true);
     } catch { setMessage("دریافت خودکار موقعیت شروع نشد؛ از دکمهٔ مکان‌یابی استفاده کنید."); }
-  }, [setCurrentFix]);
+  }, [applyFix]);
   useEffect(() => {
     let mounted = true;
     void Location.getForegroundPermissionsAsync().then((permission) => { if (mounted && permission.status === "granted") void startWatch(); }).catch(() => undefined);
@@ -62,10 +72,10 @@ export default function CaptureScreen() {
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const fix = fixFromLocation(position);
       if (!isUTMDomainValid(fix.latitude, fix.longitude)) { setCurrentFix(null); setMessage("موقعیت خارج از محدودهٔ معتبر UTM است."); return null; }
-      setCurrentFix(fix); return fix;
+      applyFix(fix); return fix;
     } catch { setMessage("موقعیت دریافت نشد؛ GPS و مجوز مکان‌یابی را بررسی کنید."); return null; }
     finally { setBusy(false); }
-  }, [setCurrentFix]);
+  }, [applyFix]);
 
   const recordPoint = async () => {
     if (!ready || busy) return;
@@ -93,7 +103,7 @@ export default function CaptureScreen() {
       if (permission.status !== "granted") { setMessage("مجوز مکان‌یابی لازم است."); return; }
       subscription.current = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 1, timeInterval: 1200 }, (position) => {
         const fix = fixFromLocation(position);
-        if (isUTMDomainValid(fix.latitude, fix.longitude)) setCurrentFix(fix);
+        if (isUTMDomainValid(fix.latitude, fix.longitude)) applyFix(fix);
       });
       setWatching(true);
     } catch { setMessage("شروع برداشت زنده ناموفق بود."); }
