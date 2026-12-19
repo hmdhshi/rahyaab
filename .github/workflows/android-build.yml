@@ -61,6 +61,8 @@ jobs:
         run: pnpm test
 
       - name: Generate native Android project
+        env:
+          MANUS_API_BROWSER_KEY: ${{ secrets.MANUS_API_BROWSER_KEY }}
         run: pnpm exec expo prebuild --platform android --no-install --non-interactive
 
       - name: Build release APK
