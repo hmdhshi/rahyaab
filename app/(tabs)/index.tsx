@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, Text, View, useWindowDimensions } from "r
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { C } from "@/components/survey-ui";
+import { C, InfoTip } from "@/components/survey-ui";
 import { useSurvey, type CurrentFix } from "@/components/survey-provider";
 import GoogleSurveyMap from "@/components/GoogleSurveyMap";
 import { isUTMDomainValid, toUTM } from "@/lib/surveying";
@@ -13,7 +13,7 @@ function fixFromLocation(position: Location.LocationObject): CurrentFix {
   return { latitude: position.coords.latitude, longitude: position.coords.longitude, altitude: position.coords.altitude, accuracy: position.coords.accuracy, speed: position.coords.speed, capturedAt: new Date(position.timestamp).toISOString() };
 }
 function ToolButton({ icon, label, active, onPress, disabled = false }: { icon: keyof typeof Ionicons.glyphMap; label: string; active?: boolean; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ width: 58, minHeight: 62, borderRadius: 17, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: active ? C.greenDeep : "#FFFFFF", borderWidth: 1, borderColor: active ? C.greenDeep : "#DCE5DF", opacity: disabled ? 0.45 : pressed ? 0.72 : 1, elevation: 4, shadowColor: "#17382F", shadowOpacity: 0.13, shadowRadius: 7, shadowOffset: { width: 0, height: 3 } })}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ width: 58, minHeight: 60, borderRadius: 19, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: active ? C.greenDeep : "rgba(255,255,255,.97)", borderWidth: 1, borderColor: active ? C.lime : "#E1E9E2", opacity: disabled ? 0.45 : pressed ? 0.76 : 1, elevation: 6, shadowColor: "#17382F", shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } })}>
     <Ionicons name={icon} size={22} color={active ? "#FFFFFF" : C.greenDeep} />
     <Text style={{ color: active ? "#FFFFFF" : C.greenDeep, fontSize: 9, fontWeight: "800" }}>{label}</Text>
   </Pressable>;
@@ -103,8 +103,8 @@ export default function CaptureScreen() {
   return <View style={{ flex: 1, backgroundColor: "#E8EEE8" }}>
     <GoogleSurveyMap initialCenter={mapCenter} points={mapPoints} draftPoints={draftPoints} shapes={shapes} draftIsPolygon={true} drawMode={mode !== "off"} onMapTap={mapTap} onLoadError={setMapError} height="100%" recenterPosition={recenterPosition} />
     <View pointerEvents="box-none" style={{ position: "absolute", top: 10, left: 12, right: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-      <View style={{ backgroundColor: "rgba(21,56,47,.94)", paddingHorizontal: 13, paddingVertical: 9, borderRadius: 15, gap: 2 }}>
-        <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", textAlign: "right" }}>رَه‌یاب · برداشت</Text>
+      <View style={{ backgroundColor: "rgba(21,56,47,.94)", paddingHorizontal: 13, paddingVertical: 10, borderRadius: 17, gap: 3, borderWidth: 1, borderColor: "rgba(255,255,255,.16)" }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", textAlign: "right" }}>رَه‌یاب · برداشت</Text><InfoTip title="راهنمای صفحه برداشت" body="ابزارهای کنار نقشه برای مکان‌یابی، ثبت نقطه، ثبت دستی و ترسیم پلیگون هستند. برای ساخت پلیگون، حالت پلیگون را فعال کنید، روی نقشه حداقل سه رأس بزنید و سپس ذخیره را انتخاب کنید. مختصات زنده از منبع موقعیت فعلی دستگاه می‌آید." /></View>
         <Text style={{ color: "#C9D9D0", fontSize: 10, textAlign: "right" }}>{ntripStatus === "receiving" ? "دادهٔ NTRIP دریافت می‌شود · RTK تأیید نشده" : watching ? "موقعیت‌یابی زنده فعال" : "موقعیت‌یابی متوقف"}</Text>
       </View>
       <Pressable onPress={() => router.push("/(tabs)/receiver")} style={{ width: 43, height: 43, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", elevation: 4 }}><Ionicons name="radio-outline" size={21} color={C.greenDeep} /></Pressable>
@@ -121,13 +121,13 @@ export default function CaptureScreen() {
     </View>
 
     <View pointerEvents="box-none" style={{ position: "absolute", left: 12, right: 82, bottom: 12, gap: 7 }}>
-      <View style={{ backgroundColor: "rgba(21,56,47,.94)", borderRadius: 17, padding: 12, gap: 7 }}>
+      <View style={{ backgroundColor: "rgba(18,48,40,.96)", borderRadius: 20, padding: 13, gap: 8, borderWidth: 1, borderColor: "rgba(255,255,255,.14)", elevation: 8 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ color: "#D5E4DB", fontSize: 10 }}>{points.length} نقطه · {shapes.length} هندسه</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Text style={{ color: "#D5E4DB", fontSize: 10 }}>{points.length} نقطه · {shapes.length} هندسه</Text><InfoTip title="وضعیت پروژه" body="تعداد نقاط و هندسه‌های ذخیره‌شده در پروژه جاری را نشان می‌دهد. رأس‌های پلیگون در حال ترسیم تا زمان ذخیره، پیش‌نویس هستند." /></View>
           <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "800" }}>{mode === "polygon" ? `رأس‌های پلیگون: ${draftIds.length}` : mode === "manual" ? "روی نقشه بزنید تا نقطه ثبت شود" : "آمادهٔ برداشت"}</Text>
         </View>
         {utm ? <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Easting (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 14 : 16, fontWeight: "900", textAlign: "left" }}>{utm.easting.toFixed(4)}</Text></View>
+          <View style={{ flex: 1 }}><View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Easting (m)</Text><InfoTip title="مختصات UTM" body="Easting و Northing مختصات تصویری UTM برحسب متر هستند. چهار رقم اعشار صرفاً دقت نمایش عدد را نشان می‌دهد و به‌تنهایی تضمین‌کننده دقت واقعی برداشت نیست؛ دقت واقعی به گیرنده، آنتن، تصحیحات و شرایط دریافت وابسته است." /></View><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 14 : 16, fontWeight: "900", textAlign: "left" }}>{utm.easting.toFixed(4)}</Text></View>
           <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Northing (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 14 : 16, fontWeight: "900", textAlign: "left" }}>{utm.northing.toFixed(4)}</Text></View>
           <View style={{ justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: 10 }}>زون {utm.zone}{utm.band}</Text></View>
         </View> : <Text style={{ color: "#FFFFFF", textAlign: "right", fontSize: 11 }}>برای نمایش مختصات، موقعیت را دریافت کنید.</Text>}
