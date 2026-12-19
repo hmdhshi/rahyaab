@@ -111,7 +111,7 @@ export default function ReceiverScreen() {
     <StorageNotice message={storageError} />
     <Card style={{ backgroundColor: C.greenDeep, borderColor: C.greenDeep }}>
       <View style={S.sectionRow}><Badge label={statusLabel} tone={statusTone} icon="radio-outline" /><Ionicons name="hardware-chip-outline" size={23} color={C.lime} /></View>
-      <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 17, textAlign: "right", writingDirection: "rtl" }}>{connectionMessage}</Text>
+      <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 15, lineHeight: 22, textAlign: "right", writingDirection: "rtl" }}>{connectionMessage}</Text>
       <View style={S.sectionRow}><Text style={{ color: C.lime, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{(receivedBytes / 1024).toFixed(1)} KB</Text><Text style={{ color: "#C9D9D0", fontSize: 12, writingDirection: "rtl" }}>دادهٔ دریافتی از caster</Text></View>
       <Text style={{ color: "#C9D9D0", fontSize: 12, lineHeight: 19, textAlign: "right", writingDirection: "rtl" }}>دریافت بایت به‌تنهایی تأیید نمی‌کند که پیام‌ها RTCM معتبرند یا گیرندهٔ شما RTK Fix گرفته است.</Text>
     </Card>
@@ -123,12 +123,12 @@ export default function ReceiverScreen() {
         <Text style={{ color: "#FFFFFF", textAlign: "right", writingDirection: "rtl", fontWeight: "800" }}>مختصات داشبورد از GNSS داخلی Android می‌آید.</Text>
         <Text style={{ color: "#C9D9D0", textAlign: "right", writingDirection: "rtl", fontSize: 12, lineHeight: 18 }}>برای گیرندهٔ چندفرکانسهٔ بیرونی هنوز پروتکل/درایور و تزریق RTCM در این نسخه پیاده نشده؛ اتصال یا RTK Fix را جعل نمی‌کنیم.</Text>
       </View>
-      <View style={{ gap: 9 }}>
-        <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, padding: 11, gap: 7 }}>
+      <View style={{ gap: 8 }}>
+        <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 10, gap: 6 }}>
           <View style={S.sectionRow}><Badge label="آماده نیست" tone="warning" /><Text style={[S.body, { fontWeight: "800" }]}>Bluetooth Classic / BLE</Text></View>
           <Text style={S.small}>اسکن، جفت‌سازی و خواندن پروتکل گیرنده در این build فعال نیست. برای فعال‌سازی، مدل دقیق گیرنده و نوع اتصال (Classic یا BLE) لازم است.</Text>
         </View>
-        <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, padding: 11, gap: 7 }}>
+        <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 10, gap: 6 }}>
           <View style={S.sectionRow}><Badge label="آماده نیست" tone="warning" /><Text style={[S.body, { fontWeight: "800" }]}>USB / Serial</Text></View>
           <Text style={S.small}>USB Host، مجوز دستگاه و درایور serial هنوز پیاده نشده‌اند. کابل OTG به‌تنهایی به معنی اتصال داده یا پشتیبانی از گیرنده نیست.</Text>
         </View>
