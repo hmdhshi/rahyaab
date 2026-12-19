@@ -28,14 +28,16 @@ export default function CaptureScreen() {
   const [mode, setMode] = useState<CaptureMode>("off");
   const [draftIds, setDraftIds] = useState<string[]>([]);
   const [mapError, setMapError] = useState("");
+  const [mapCenter, setMapCenter] = useState<{ latitude: number; longitude: number } | null>(() => currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude } : points[0] ? { latitude: points[0].latitude, longitude: points[0].longitude } : null);
+  const [recenterPosition, setRecenterPosition] = useState<{ latitude: number; longitude: number } | null>(null);
   const subscription = useRef<Location.LocationSubscription | null>(null);
   const compact = width < 390;
-  const mapCenter = currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude } : points[0] ? { latitude: points[0].latitude, longitude: points[0].longitude } : null;
-  const mapPoints = useMemo(() => [...points, ...(currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude) ? [{ id: "__live_fix__", name: "موقعیت فعلی", latitude: currentFix.latitude, longitude: currentFix.longitude }] : [])], [points, currentFix]);
+  const mapPoints = points;
   const draftPoints = useMemo(() => draftIds.map((id) => points.find((point) => point.id === id)).filter((point): point is NonNullable<typeof point> => Boolean(point)), [draftIds, points]);
   const utm = currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude) ? toUTM(currentFix.latitude, currentFix.longitude) : null;
 
   useEffect(() => () => subscription.current?.remove(), []);
+  useEffect(() => { if (!mapCenter && currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude)) { const next = { latitude: currentFix.latitude, longitude: currentFix.longitude }; setMapCenter(next); setRecenterPosition(next); } }, [mapCenter, currentFix]);
   const startWatch = useCallback(async () => {
     if (subscription.current) return;
     try {
@@ -99,7 +101,7 @@ export default function CaptureScreen() {
   };
 
   return <View style={{ flex: 1, backgroundColor: "#E8EEE8" }}>
-    <GoogleSurveyMap initialCenter={mapCenter} points={mapPoints} draftPoints={draftPoints} shapes={shapes} draftIsPolygon={true} drawMode={mode !== "off"} onMapTap={mapTap} onLoadError={setMapError} height="100%" />
+    <GoogleSurveyMap initialCenter={mapCenter} points={mapPoints} draftPoints={draftPoints} shapes={shapes} draftIsPolygon={true} drawMode={mode !== "off"} onMapTap={mapTap} onLoadError={setMapError} height="100%" recenterPosition={recenterPosition} />
     <View pointerEvents="box-none" style={{ position: "absolute", top: 10, left: 12, right: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
       <View style={{ backgroundColor: "rgba(21,56,47,.94)", paddingHorizontal: 13, paddingVertical: 9, borderRadius: 15, gap: 2 }}>
         <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", textAlign: "right" }}>رَه‌یاب · برداشت</Text>
@@ -109,7 +111,7 @@ export default function CaptureScreen() {
     </View>
 
     <View pointerEvents="box-none" style={{ position: "absolute", right: 10, top: "27%", gap: 9, alignItems: "center" }}>
-      <ToolButton icon="locate" label="مکان من" onPress={() => { void captureOnce(); }} disabled={busy} />
+      <ToolButton icon="locate" label="مکان من" onPress={() => { void captureOnce().then((fix) => { if (fix) setRecenterPosition({ latitude: fix.latitude, longitude: fix.longitude }); }); }} disabled={busy} />
       <ToolButton icon="add-circle" label="ثبت نقطه" onPress={() => { void recordPoint(); }} disabled={!ready || busy} />
       <ToolButton icon="hand-left-outline" label="نقطه دستی" active={mode === "manual"} onPress={() => { setDraftIds([]); setMode((value) => value === "manual" ? "off" : "manual"); }} />
       <ToolButton icon="shapes-outline" label="پلیگون" active={mode === "polygon"} onPress={() => { setDraftIds([]); setMode((value) => value === "polygon" ? "off" : "polygon"); }} />
