@@ -79,20 +79,41 @@ export default function CaptureScreen() {
     finally { setBusy(false); }
   }, [applyFix]);
 
+  const appendPolygonVertex = (pointId: string) => {
+    setDraftIds((ids) => {
+      const next = [...ids, pointId];
+      if (next.length >= 3) {
+        const existing = autoPolygonId.current ? shapes.find((shape) => shape.id === autoPolygonId.current && shape.kind === "polygon") : undefined;
+        if (existing) updateShape(existing.id, next);
+        else { const created = createShape("polygon", next); if (created) autoPolygonId.current = created.id; }
+      }
+      return next;
+    });
+  };
   const recordPoint = async () => {
     if (!ready || busy) return;
     const fix = currentFix ?? await captureOnce();
     if (!fix || !isUTMDomainValid(fix.latitude, fix.longitude)) return;
     const point = addPoint(fix, undefined, "phone");
-    setMessage(`${point.name} ثبت شد.`);
+    if (mode === "polygon") appendPolygonVertex(point.id);
+    setMessage(`${point.name} ثبت شد.${mode === "polygon" ? " به پلیگون افزوده شد." : ""}`);
   };
   const mapTap = (latitude: number, longitude: number) => {
     if (mode === "off") return;
     const point = addPoint({ latitude, longitude, altitude: null, accuracy: null, capturedAt: new Date().toISOString() }, undefined, "manual");
-    if (mode === "polygon") setDraftIds((ids) => [...ids, point.id]);
-    setMessage(mode === "polygon" ? `رأس ${point.name} به پیش‌نویس پلیگون افزوده شد.` : `نقطهٔ دستی ${point.name} ثبت شد.`);
+    if (mode === "polygon") appendPolygonVertex(point.id);
+    setMessage(mode === "polygon" ? `رأس ${point.name} ثبت شد؛ پلیگون خودکار به‌روزرسانی شد.` : `نقطهٔ دستی ${point.name} ثبت شد.`);
   };
-  const undoLastPoint = () => {\n    const last = points[points.length - 1];\n    if (!last) { setMessage("نقطه‌ای برای بازگشت وجود ندارد."); return; }\n    removePoint(last.id);\n    setDraftIds((ids) => ids.filter((id) => id !== last.id));\n    setMessage(`${last.name} حذف شد و پلیگون به‌روزرسانی شد.`);\n  };\n\n  const exitCaptureMode = () => { setMode("off"); setDraftIds([]); autoPolygonId.current = null; setMessage("از حالت ثبت نقطه خارج شدید."); };\n\n  const toggleWatch = async () => {
+  const undoLastPoint = () => {
+    const last = points[points.length - 1];
+    if (!last) { setMessage("نقطه‌ای برای بازگشت وجود ندارد."); return; }
+    removePoint(last.id);
+    setDraftIds((ids) => ids.filter((id) => id !== last.id));
+    setMessage(`${last.name} حذف شد و پلیگون به‌روزرسانی شد.`);
+  };
+  const exitCaptureMode = () => { setMode("off"); setDraftIds([]); autoPolygonId.current = null; setMessage("از حالت ثبت نقطه خارج شدید."); };
+
+  const toggleWatch = async () => {
     if (watching) { subscription.current?.remove(); subscription.current = null; setWatching(false); return; }
     setBusy(true);
     try {
@@ -122,7 +143,8 @@ export default function CaptureScreen() {
       <ToolButton icon="add-circle" label="ثبت نقطه" onPress={() => { void recordPoint(); }} disabled={!ready || busy} />
       <ToolButton icon="hand-left-outline" label="نقطه دستی" active={mode === "manual"} onPress={() => { setDraftIds([]); setMode((value) => value === "manual" ? "off" : "manual"); }} />
       <ToolButton icon="shapes-outline" label="پلیگون" active={mode === "polygon"} onPress={() => { setDraftIds([]); setMode((value) => value === "polygon" ? "off" : "polygon"); }} />
-      {mode !== "off" ? <ToolButton icon="arrow-undo" label="برگشت" onPress={exitCaptureMode} /> : null}\n      <ToolButton icon="backspace-outline" label="حذف آخرین" onPress={undoLastPoint} disabled={!points.length} />
+      {mode !== "off" ? <ToolButton icon="arrow-undo" label="برگشت" onPress={exitCaptureMode} /> : null}
+      <ToolButton icon="backspace-outline" label="حذف آخرین" onPress={undoLastPoint} disabled={!points.length} />
       <ToolButton icon="pulse-outline" label={watching ? "توقف زنده" : "برداشت زنده"} active={watching} onPress={() => { void toggleWatch(); }} disabled={busy} />
       <ToolButton icon="options-outline" label="ابزارها" onPress={() => router.push("/(tabs)/map")} />
     </View>
@@ -133,9 +155,10 @@ export default function CaptureScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Text style={{ color: "#D5E4DB", fontSize: 10 }}>{points.length} نقطه · {shapes.length} هندسه</Text><InfoTip title="وضعیت پروژه" body="تعداد نقاط و هندسه‌های ذخیره‌شده در پروژه جاری را نشان می‌دهد. رأس‌های پلیگون در حال ترسیم تا زمان ذخیره، پیش‌نویس هستند." /></View>
           <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "800" }}>{mode === "polygon" ? `رأس‌های پلیگون: ${draftIds.length}` : mode === "manual" ? "روی نقشه بزنید تا نقطه ثبت شود" : "آمادهٔ برداشت"}</Text>
         </View>
-        {utm ? <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ flex: 1 }}><View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Easting (m)</Text><InfoTip title="مختصات UTM" body="Easting و Northing مختصات تصویری UTM برحسب متر هستند. چهار رقم اعشار صرفاً دقت نمایش عدد را نشان می‌دهد و به‌تنهایی تضمین‌کننده دقت واقعی برداشت نیست؛ دقت واقعی به گیرنده، آنتن، تصحیحات و شرایط دریافت وابسته است." /></View><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 14 : 16, fontWeight: "900", textAlign: "left" }}>{utm.easting.toFixed(4)}</Text></View>
-          <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Northing (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 14 : 16, fontWeight: "900", textAlign: "left" }}>{utm.northing.toFixed(4)}</Text></View>
+        {utm ? <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>X · Easting (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 13 : 15, fontWeight: "900", textAlign: "left" }}>{utm.easting.toFixed(4)}</Text></View>
+          <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Y · Northing (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 13 : 15, fontWeight: "900", textAlign: "left" }}>{utm.northing.toFixed(4)}</Text></View>
+          <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Z · ارتفاع بیضوی (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 13 : 15, fontWeight: "900", textAlign: "left" }}>{currentFix?.altitude == null ? "—" : currentFix.altitude.toFixed(3)}</Text></View>
           <View style={{ justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: 10 }}>زون {utm.zone}{utm.band}</Text></View>
         </View> : <Text style={{ color: "#FFFFFF", textAlign: "right", fontSize: 11 }}>برای نمایش مختصات، موقعیت را دریافت کنید.</Text>}
         {busy ? <ActivityIndicator color={C.lime} /> : null}
