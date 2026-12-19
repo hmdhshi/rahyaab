@@ -15,7 +15,7 @@ type ProjectedPoint = { id: string; name: string; easting: number; northing: num
 
 export default function MapScreen() {
   const { width: windowWidth } = useWindowDimensions();
-  const width = Math.max(280, Math.min(windowWidth - 40, 520));
+  const width = Math.max(280, Math.min(windowWidth - 28, 560));
   const { points, shapes, currentFix, createShape, addPoint, storageError } = useSurvey();
   const [selected, setSelected] = useState<string[]>([]);
   const [message, setMessage] = useState("");
@@ -92,8 +92,8 @@ export default function MapScreen() {
         <View style={{ flex: 1 }}><AppButton label="پاک‌کردن پیش‌نویس" icon="trash-outline" variant="secondary" onPress={() => setDraftIds([])} /></View>
       </View> : null}
     </Card>
-    <Card style={{ padding: 10, overflow: "hidden" }}>
-      <View style={{ borderRadius: 17, overflow: "hidden", backgroundColor: "#EEF2EA" }}>
+    <Card style={{ padding: 9, overflow: "hidden" }}>
+      <View style={{ borderRadius: 14, overflow: "hidden", backgroundColor: "#EEF2EA" }}>
         <Svg width={width - 22} height={250} viewBox={`0 0 ${VW} ${VH}`}>
           <Rect x="0" y="0" width={VW} height={VH} fill="#EEF2EA" />
           {Array.from({ length: 9 }, (_, index) => <Line key={`v${index}`} x1={index * 45} y1={0} x2={index * 45} y2={VH} stroke="#DCE5DA" strokeWidth={0.7} />)}
