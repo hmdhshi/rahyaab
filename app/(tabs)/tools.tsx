@@ -136,7 +136,7 @@ export default function CaptureScreen() {
     ? new Date(currentFix.capturedAt).toLocaleString("fa-IR")
     : "—";
 
-  return <Page eyebrow="میز کار میدانی" title="برداشت" subtitle="مختصات روشن، وضعیت واقعی؛ بدون حدس‌زدن RTK.">
+  return <Page eyebrow="میز کار میدانی" title="وضعیت GNSS" subtitle="اطلاعات فنی، کیفیت موقعیت و وضعیت ماهواره‌ها.">
     <StorageNotice message={storageError} />
     <View style={S.cardDark}>
       <View style={S.sectionRow}>
@@ -266,7 +266,7 @@ export default function CaptureScreen() {
         const coord = toUTM(point.latitude, point.longitude);
         return <View key={point.id} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10, gap: 4 }}>
           <View style={S.sectionRow}><Text style={S.mono}>{coord.zone}{coord.band}</Text><Text style={[S.body, { fontWeight: "800" }]}>{point.name}</Text></View>
-          <Text style={S.mono}>{coord.easting.toFixed(2)} E · {coord.northing.toFixed(2)} N</Text>
+          <Text style={S.mono}>{coord.easting.toFixed(4)} E · {coord.northing.toFixed(4)} N</Text>
         </View>;
       })}</View> : <Text style={S.small}>هنوز نقطه‌ای ندارید. موقعیت بگیرید یا در «نقاط و خروجی» مختصات دستی وارد کنید.</Text>}
     </Card>
