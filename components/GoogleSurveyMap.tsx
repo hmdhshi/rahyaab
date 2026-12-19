@@ -76,7 +76,7 @@ window.renderSurvey=function(points,draft,polygon,shapes,fix,fixLabel){lastData=
 window.centerSurveyMap=function(lat,lng){if(map&&isFinite(lat)&&isFinite(lng))map.setView([lat,lng],18);if(gmap&&isFinite(lat)&&isFinite(lng))gmap.setCenter({lat:lat,lng:lng});};
 window.setSurveyDrawMode=function(value){drawMode=!!value;};
 window.switchLayer=function(layer){if(layer==='google'&&!apiKey){send('google-missing');return;}if(layer==='google'){loadGoogle();if(!googleReady)return;}activeLayer=layer;document.getElementById('map').style.display=layer==='osm'?'block':'none';document.getElementById('googleMap').style.display=layer==='google'?'block':'none';document.getElementById('osmBtn').className=layer==='osm'?'active':'';document.getElementById('googleBtn').className=layer==='google'?'active':'';setTimeout(function(){if(layer==='osm')map.invalidateSize();else if(gmap){google.maps.event.trigger(gmap,'resize');if(fixCenter)gmap.setCenter(fixCenter);}},100);};
-var fixCenter=null;
+
 function loadGoogle(){if(googleReady||googleLoading)return;googleLoading=true;window.googleReady=function(){googleReady=true;gmap=new google.maps.Map(document.getElementById('googleMap'),{center:center,zoom:18,mapTypeId:'roadmap',mapTypeControl:true,streetViewControl:false,fullscreenControl:false});if(lastData)drawGoogle.apply(null,lastData);send('google-ready');};var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(apiKey)+'&callback=googleReady';s.async=true;s.defer=true;s.onerror=function(){googleLoading=false;send('google-error');};document.head.appendChild(s);}
 function init(){if(!window.L){send('error',{message:'نقشهٔ پایه بارگذاری نشد؛ اتصال اینترنت را بررسی کنید.'});return;}map=L.map('map',{zoomControl:true,attributionControl:true}).setView([center.latitude,center.longitude],17);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,attribution:'© OpenStreetMap'}).addTo(map);map.on('click',function(e){if(drawMode)send('tap',{latitude:e.latlng.lat,longitude:e.latlng.lng});});send('ready');}
 init();
@@ -100,7 +100,6 @@ export default function GoogleSurveyMap({ initialCenter, points, draftPoints, sh
   const reportError = useCallback((message: string) => { setLoadError(message); onLoadError(message); }, [onLoadError]);
   const injectData = useCallback(() => {
     if (Platform.OS === "web" || loadError || !webView.current) return;
-    const serialized = JSON.stringify(mapData).replace(/</g, "\\u003c");
     webView.current.injectJavaScript(`window.renderSurvey&&window.renderSurvey(${JSON.stringify(mapData.points)},${JSON.stringify(mapData.draft)},${draftIsPolygon},${JSON.stringify(mapData.shapes)},${JSON.stringify(mapData.fix)},${JSON.stringify(mapData.fixLabel)});true;`);
   }, [mapData, draftIsPolygon, loadError]);
   useEffect(() => { injectData(); }, [injectData]);
@@ -117,8 +116,8 @@ export default function GoogleSurveyMap({ initialCenter, points, draftPoints, sh
       const message = JSON.parse(event.nativeEvent.data) as { type?: string; latitude?: number; longitude?: number; message?: string };
       if (message.type === "tap" && Number.isFinite(message.latitude) && Number.isFinite(message.longitude)) onMapTap(message.latitude!, message.longitude!);
       if (message.type === "error") reportError(message.message || "بارگذاری نقشه ناموفق بود.");
-      if (message.type === "google-missing") reportError("برای فعال‌کردن لایه Google Maps باید کلید مجاز Google Maps JavaScript API در تنظیمات ساخت برنامه ثبت شود.");
-      if (message.type === "google-error") reportError("بارگذاری Google Maps ناموفق بود؛ کلید API، محدودیت دامنه و فعال‌بودن صورتحساب را بررسی کنید.");
+      if (message.type === "google-missing") onLoadError("برای فعال‌کردن لایه Google Maps باید کلید مجاز Google Maps JavaScript API در تنظیمات ساخت برنامه ثبت شود.");
+      if (message.type === "google-error") onLoadError("بارگذاری Google Maps ناموفق بود؛ کلید API، محدودیت دامنه و فعال‌بودن صورتحساب را بررسی کنید.");
     } catch { reportError("پاسخ نامعتبر از نقشه دریافت شد."); }
   };
   if (Platform.OS === "web") return <View style={{ flex: 1, minHeight: 240, justifyContent: "center", alignItems: "center", backgroundColor: "#e8eee8", padding: 18 }}><Text style={{ color: "#52665b", textAlign: "center", lineHeight: 22 }}>نقشهٔ تعاملی در نسخهٔ وب هنوز فعال نیست. در Android لایهٔ OpenStreetMap و در صورت تنظیم کلید API، لایهٔ رسمی Google Maps در دسترس است.</Text></View>;
