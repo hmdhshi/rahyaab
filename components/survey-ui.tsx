@@ -1,38 +1,60 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export const C = {
-  bg: "#F4F5EF", paper: "#FFFFFF", ink: "#18332D", muted: "#77857E", line: "#DDE6DF",
-  green: "#26735C", greenDeep: "#15382F", greenPale: "#E6F1EA", lime: "#D9EF83",
-  amber: "#B47A17", amberPale: "#FBF2DA", red: "#B94E46", redPale: "#FBE9E7", blue: "#417A87",
+  bg: "#F2F6F4", paper: "#FFFFFF", ink: "#142F34", muted: "#687C7D", line: "#DDE7E3",
+  green: "#0D817A", greenDeep: "#103B40", greenPale: "#E5F4F0", lime: "#C9E9D7",
+  amber: "#A66A16", amberPale: "#FBF2E3", red: "#B84C53", redPale: "#FBEAEC", blue: "#397D91",
 };
 
 export const S = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },
-  scroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28, gap: 16 },
-  top: { marginBottom: 4, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  scroll: { paddingHorizontal: 15, paddingTop: 12, paddingBottom: 24, gap: 13 },
+  top: { marginBottom: 2, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   brandMark: { width: 42, height: 42, borderRadius: 14, backgroundColor: C.greenDeep, alignItems: "center", justifyContent: "center" },
-  eyebrow: { color: C.green, fontSize: 11, fontWeight: "800", letterSpacing: 1, textAlign: "right", writingDirection: "rtl" },
-  title: { color: C.ink, fontSize: 25, lineHeight: 33, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
-  subtitle: { color: C.muted, fontSize: 13, lineHeight: 20, textAlign: "right", writingDirection: "rtl" },
-  card: { backgroundColor: C.paper, borderColor: C.line, borderWidth: 1, borderRadius: 22, padding: 17, gap: 12 },
-  cardDark: { backgroundColor: C.greenDeep, borderColor: C.greenDeep, borderWidth: 1, borderRadius: 22, padding: 18, gap: 13 },
+  eyebrow: { color: C.green, fontSize: 10, fontWeight: "900", letterSpacing: 1.1, textAlign: "right", writingDirection: "rtl" },
+  title: { color: C.ink, fontSize: 23, lineHeight: 30, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
+  subtitle: { color: C.muted, fontSize: 12, lineHeight: 18, textAlign: "right", writingDirection: "rtl" },
+  card: { backgroundColor: C.paper, borderColor: C.line, borderWidth: 1, borderRadius: 19, padding: 15, gap: 12, shadowColor: "#183D43", shadowOpacity: 0.045, shadowRadius: 12, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  cardDark: { backgroundColor: C.greenDeep, borderColor: C.greenDeep, borderWidth: 1, borderRadius: 20, padding: 17, gap: 13 },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
-  sectionTitle: { color: C.ink, fontSize: 16, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
-  body: { color: C.ink, fontSize: 14, lineHeight: 21, textAlign: "right", writingDirection: "rtl" },
+  sectionTitle: { color: C.ink, fontSize: 15, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
+  body: { color: C.ink, fontSize: 13, lineHeight: 20, textAlign: "right", writingDirection: "rtl" },
   small: { color: C.muted, fontSize: 12, lineHeight: 18, textAlign: "right", writingDirection: "rtl" },
   mono: { color: C.ink, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"], textAlign: "left", writingDirection: "ltr" },
-  button: { minHeight: 48, borderRadius: 15, paddingHorizontal: 16, backgroundColor: C.green, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
+  button: { minHeight: 47, borderRadius: 14, paddingHorizontal: 14, backgroundColor: C.green, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
   buttonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14, textAlign: "center", writingDirection: "rtl" },
   buttonSecondary: { minHeight: 45, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, backgroundColor: C.paper, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 7 },
   buttonSecondaryText: { color: C.ink, fontWeight: "700", fontSize: 13, textAlign: "center", writingDirection: "rtl" },
-  pill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 100, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5 },
-  input: { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 13, paddingVertical: 10, color: C.ink, fontSize: 15, backgroundColor: C.paper },
+  pill: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 100, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5 },
+  input: { minHeight: 49, borderWidth: 1, borderColor: C.line, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 10, color: C.ink, fontSize: 15, backgroundColor: C.paper },
   divider: { height: 1, backgroundColor: C.line, width: "100%" },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
 });
+
+
+export function InfoTip({ title, body }: { title: string; body: string }) {
+  const [visible, setVisible] = useState(false);
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={`توضیحات: ${title}`} onPress={() => setVisible(true)} hitSlop={10} style={({ pressed }) => ({ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? C.greenPale : "#EFF4EF", borderWidth: 1, borderColor: "#DCE7DE" })}>
+      <Ionicons name="information" size={16} color={C.green} />
+    </Pressable>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
+      <Pressable onPress={() => setVisible(false)} style={{ flex: 1, backgroundColor: "rgba(12,30,24,.48)", justifyContent: "center", padding: 26 }}>
+        <Pressable onPress={() => undefined} style={{ backgroundColor: C.paper, borderRadius: 24, padding: 20, gap: 12, borderWidth: 1, borderColor: C.line, elevation: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="بستن" onPress={() => setVisible(false)} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: "#F0F4EF", alignItems: "center", justifyContent: "center" }}><Ionicons name="close" size={18} color={C.ink} /></Pressable>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text style={{ color: C.ink, fontSize: 16, fontWeight: "900", writingDirection: "rtl" }}>{title}</Text><Ionicons name="information-circle" size={20} color={C.green} /></View>
+          </View>
+          <Text style={{ color: C.muted, fontSize: 13, lineHeight: 23, textAlign: "right", writingDirection: "rtl" }}>{body}</Text>
+          <Pressable onPress={() => setVisible(false)} style={{ minHeight: 44, borderRadius: 14, backgroundColor: C.greenDeep, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontWeight: "800" }}>متوجه شدم</Text></Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  </>;
+}
 
 export function Page({ title, eyebrow, subtitle, children }: { title: string; eyebrow: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -42,10 +64,9 @@ export function Page({ title, eyebrow, subtitle, children }: { title: string; ey
           <View style={S.brandMark}><Ionicons name="navigate" size={22} color={C.lime} /></View>
           <View style={{ flex: 1, alignItems: "flex-end", gap: 2 }}>
             <Text style={S.eyebrow}>{eyebrow}</Text>
-            <Text style={S.title}>{title}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text style={S.title}>{title}</Text>{subtitle ? <InfoTip title={`راهنمای ${title}`} body={subtitle} /> : null}</View>
           </View>
         </View>
-        {subtitle ? <Text style={S.subtitle}>{subtitle}</Text> : null}
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -74,11 +95,11 @@ export function AppButton({ label, onPress, icon, variant = "primary", disabled,
   </Pressable>;
 }
 export function Metric({ label, value, unit, style }: { label: string; value: string; unit?: string; style?: StyleProp<ViewStyle> }) {
-  return <View style={[{ flex: 1, borderRadius: 15, backgroundColor: "#F4F6F1", padding: 13, gap: 4 }, style]}>
+  return <View style={[{ flex: 1, borderRadius: 13, backgroundColor: "#F4F6F1", padding: 10, gap: 4 }, style]}>
     <Text style={S.small}>{label}</Text>
     <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "flex-end", gap: 4 }}>
       {unit ? <Text style={{ color: C.muted, fontSize: 11 }}>{unit}</Text> : null}
-      <Text style={[S.mono, { fontSize: 18 }]}>{value}</Text>
+      <Text style={[S.mono, { fontSize: 16 }]}>{value}</Text>
     </View>
   </View>;
 }

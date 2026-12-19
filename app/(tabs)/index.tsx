@@ -1,278 +1,57 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 import * as Location from "expo-location";
-import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { AppButton, Badge, C, Card, Metric, Page, S, SectionTitle, StorageNotice } from "@/components/survey-ui";
+import { useRouter } from "expo-router";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSurvey, type CurrentFix } from "@/components/survey-provider";
-import { isUTMDomainValid, qualityNotices, toUTM } from "@/lib/surveying";
-import { useLiveGnss } from "@/hooks/use-live-gnss";
-
-function fixFromLocation(position: Location.LocationObject): CurrentFix {
-  return {
-    latitude: position.coords.latitude,
-    longitude: position.coords.longitude,
-    altitude: position.coords.altitude,
-    accuracy: position.coords.accuracy,
-    speed: position.coords.speed,
-    capturedAt: new Date(position.timestamp).toISOString(),
-  };
+import SurveyMap from "@/components/SurveyMapV2";
+import { isUTMDomainValid, toUTM, polygonAreaSquareMeters, shapeLength } from "@/lib/surveying";
+type Mode = "idle" | "point" | "polygon";
+function toFix(p:Location.LocationObject):CurrentFix{return {latitude:p.coords.latitude,longitude:p.coords.longitude,altitude:p.coords.altitude,accuracy:p.coords.accuracy,speed:p.coords.speed,capturedAt:new Date(p.timestamp).toISOString()};}
+function RoundAction({icon,label,onPress,active=false,disabled=false}:{icon:keyof typeof Ionicons.glyphMap;label:string;onPress:()=>void;active?:boolean;disabled?:boolean}){
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} style={({pressed})=>({minWidth:58,height:54,borderRadius:15,backgroundColor:active?"#123c43":"#fff",borderWidth:1,borderColor:active?"#bdebe0":"#dce6e6",alignItems:"center",justifyContent:"center",gap:3,opacity:disabled?0.4:pressed?0.75:1,elevation:3,shadowColor:"#123c43",shadowOpacity:.12,shadowRadius:6,shadowOffset:{width:0,height:2}})}>
+ <Ionicons name={icon} size={20} color={active?"#fff":"#123c43"}/><Text style={{fontSize:9,fontWeight:"800",color:active?"#fff":"#123c43"}}>{label}</Text></Pressable>;
 }
-
-export default function CaptureScreen() {
-  const router = useRouter();
-  const { points, shapes, currentFix, setCurrentFix, addPoint, ready, storageError, ntripStatus } = useSurvey();
-  const [busy, setBusy] = useState(false);
-  const [watching, setWatching] = useState(false);
-  const [message, setMessage] = useState("");
-  const [locationPermissionReady, setLocationPermissionReady] = useState(false);
-  const subscription = useRef<Location.LocationSubscription | null>(null);
-  const { compass, compassError, satellites, satelliteEvent, satelliteState, dop } = useLiveGnss(locationPermissionReady, locationPermissionReady && watching);
-
-  useEffect(() => () => subscription.current?.remove(), []);
-  const startAutomaticWatch = useCallback(async () => {
-    if (subscription.current) return;
-    try {
-      subscription.current = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.High, distanceInterval: 1, timeInterval: 1000 },
-        (position) => {
-          const fix = fixFromLocation(position);
-          if (isUTMDomainValid(fix.latitude, fix.longitude)) setCurrentFix(fix);
-        },
-      );
-      setWatching(true);
-    } catch { /* explicit controls remain available if OS denies background sensor startup */ }
-  }, [setCurrentFix]);
-
-  useEffect(() => {
-    let mounted = true;
-    void Location.getForegroundPermissionsAsync()
-      .then((permission) => { if (mounted && permission.status === "granted") { setLocationPermissionReady(true); void startAutomaticWatch(); } })
-      .catch(() => undefined);
-    return () => { mounted = false; };
-  }, [startAutomaticWatch]);
-
-  const captureOnce = useCallback(async () => {
-    setBusy(true);
-    setMessage("");
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") {
-        setMessage("برای دریافت موقعیت، مجوز مکان‌یابی هنگام استفاده از اپ را از تنظیمات Android بدهید.");
-        return null;
-      }
-      setLocationPermissionReady(true);
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      const fix = fixFromLocation(position);
-      if (!isUTMDomainValid(fix.latitude, fix.longitude)) {
-        setCurrentFix(null);
-        setMessage("این موقعیت خارج از بازهٔ پوشش UTM است؛ نقطه ثبت نشد.");
-        return null;
-      }
-      setCurrentFix(fix);
-      return fix;
-    } catch {
-      setMessage("موقعیت دریافت نشد. GPS و مجوز مکان‌یابی دستگاه را بررسی کنید.");
-      return null;
-    } finally {
-      setBusy(false);
-    }
-  }, [setCurrentFix]);
-
-  const toggleWatch = async () => {
-    if (watching) {
-      subscription.current?.remove();
-      subscription.current = null;
-      setWatching(false);
-      return;
-    }
-    setBusy(true);
-    setMessage("");
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") {
-        setMessage("برای دریافت زنده، مجوز مکان‌یابی foreground لازم است.");
-        return;
-      }
-      setLocationPermissionReady(true);
-      subscription.current = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.High, distanceInterval: 1, timeInterval: 1500 },
-        (position) => {
-          const fix = fixFromLocation(position);
-          if (!isUTMDomainValid(fix.latitude, fix.longitude)) {
-            subscription.current?.remove();
-            subscription.current = null;
-            setWatching(false);
-            setCurrentFix(null);
-            setMessage("موقعیت فعلی خارج از بازهٔ UTM است؛ برداشت متوقف شد.");
-            return;
-          }
-          setCurrentFix(fix);
-        },
-      );
-      setWatching(true);
-    } catch {
-      setMessage("شروع دریافت زنده ناموفق بود؛ تنظیمات موقعیت‌یابی دستگاه را بررسی کنید.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const recordPoint = async () => {
-    if (!ready) return;
-    const fix = currentFix ?? await captureOnce();
-    if (!fix || !isUTMDomainValid(fix.latitude, fix.longitude)) return;
-    const point = addPoint(fix, undefined, "phone");
-    setMessage(`${point.name} ذخیره شد؛ مختصات و دقت ثبت‌شده از دستگاه هستند.`);
-  };
-
-  let utm: ReturnType<typeof toUTM> | null = null;
-  if (currentFix) {
-    try { utm = toUTM(currentFix.latitude, currentFix.longitude); } catch { utm = null; }
-  }
-  const notices = currentFix ? qualityNotices({ latitude: currentFix.latitude, longitude: currentFix.longitude, accuracy: currentFix.accuracy }, points) : [];
-  const ntripLabel = ntripStatus === "receiving" ? "جریان دریافت می‌شود" : ntripStatus === "connecting" ? "در حال اتصال" : ntripStatus === "error" ? "خطای اتصال" : ntripStatus === "closed" ? "اتصال بسته است" : "اتصال برقرار نیست";
-  const captureTime = currentFix && Number.isFinite(Date.parse(currentFix.capturedAt))
-    ? new Date(currentFix.capturedAt).toLocaleString("fa-IR")
-    : "—";
-
-  return <Page eyebrow="میز کار میدانی" title="برداشت" subtitle="مختصات روشن، وضعیت واقعی؛ بدون حدس‌زدن RTK.">
-    <StorageNotice message={storageError} />
-    <View style={S.cardDark}>
-      <View style={S.sectionRow}>
-        <Badge label={ntripStatus === "receiving" ? "NTRIP: داده می‌رسد · RTK نامشخص" : "RTK: تأیید نشده"} tone={ntripStatus === "receiving" ? "good" : "warning"} icon="radio-outline" />
-        <View style={{ alignItems: "flex-end", gap: 4 }}>
-          <Text style={{ color: "#C9D9D0", fontSize: 11, fontWeight: "700", writingDirection: "rtl" }}>وضعیت موقعیت دستگاه</Text>
-          <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "800", writingDirection: "rtl" }}>{currentFix ? "موقعیت دریافت شد" : "منتظر دریافت موقعیت"}</Text>
-        </View>
-      </View>
-      <AppButton label={ntripStatus === "receiving" ? "مدیریت اتصال NTRIP" : "اتصال به NTRIP"} icon="radio-outline" onPress={() => router.push("/(tabs)/receiver")} />
-      <View style={{ borderRadius: 15, backgroundColor: "rgba(255,255,255,0.07)", padding: 13, gap: 10 }}>
-        {utm ? <>
-          <Text style={{ color: "#C9D9D0", fontSize: 11, textAlign: "right", writingDirection: "rtl" }}>UTM · زون {utm.zone}{utm.band} · متر</Text>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
-            <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 10, textAlign: "right" }}>Easting (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: 18, fontWeight: "800", textAlign: "left", writingDirection: "ltr", fontVariant: ["tabular-nums"] }}>{utm.easting.toFixed(4)}</Text></View>
-            <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 10, textAlign: "right" }}>Northing (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: 18, fontWeight: "800", textAlign: "left", writingDirection: "ltr", fontVariant: ["tabular-nums"] }}>{utm.northing.toFixed(4)}</Text></View>
-          </View>
-        </> : <>
-          <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "700", textAlign: "right", writingDirection: "rtl" }}>مختصات پس از دریافت نمایش داده می‌شود</Text>
-          <Text style={{ color: "#C9D9D0", fontSize: 12, lineHeight: 19, textAlign: "right", writingDirection: "rtl" }}>از مجوز موقعیت foreground استفاده می‌شود. این داده به‌تنهایی تصحیح RTK یا شمیم نیست.</Text>
-        </>}
-      </View>
-      {currentFix ? <View style={{ flexDirection: "row", gap: 8 }}>
-        <Metric label="سرعت گزارش‌شده" value={currentFix.speed == null || currentFix.speed < 0 ? "—" : (currentFix.speed * 3.6).toFixed(1)} unit="km/h" style={{ backgroundColor: "rgba(255,255,255,0.09)" }} />
-        <Metric label="دقت افقی" value={currentFix.accuracy == null ? "—" : currentFix.accuracy.toFixed(1)} unit="متر" style={{ backgroundColor: "rgba(255,255,255,0.09)" }} />
-        <Metric label="ارتفاع بیضوی" value={currentFix.altitude == null ? "—" : currentFix.altitude.toFixed(1)} unit="متر" style={{ backgroundColor: "rgba(255,255,255,0.09)" }} />
-      </View> : null}
-      <View style={{ gap: 9 }}>
-        <AppButton label={busy ? "در حال دریافت…" : currentFix ? "به‌روزرسانی موقعیت" : "دریافت موقعیت گوشی"} icon={busy ? undefined : "locate-outline"} disabled={busy} onPress={() => { void captureOnce(); }} />
-        {busy ? <ActivityIndicator color={C.lime} /> : null}
-        <View style={{ flexDirection: "row", gap: 9 }}>
-          <AppButton label={watching ? "توقف دریافت زنده" : "دریافت زنده"} icon={watching ? "pause-outline" : "pulse-outline"} variant="secondary" onPress={() => { void toggleWatch(); }} style={{ flex: 1 }} />
-          <Pressable onPress={() => { void recordPoint(); }} disabled={!ready || busy} accessibilityRole="button" style={({ pressed }) => [{ flex: 1, minHeight: 45, borderRadius: 14, backgroundColor: C.lime, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 }, pressed && { opacity: 0.8 }]}>
-            <Ionicons name="add-circle-outline" size={18} color={C.greenDeep} /><Text style={{ color: C.greenDeep, fontSize: 13, fontWeight: "900", writingDirection: "rtl" }}>ثبت نقطه</Text>
-          </Pressable>
-        </View>
-      </View>
-    </View>
-
-    <Card>
-      <SectionTitle trailing={<Badge label={ntripLabel} tone={ntripStatus === "receiving" ? "good" : ntripStatus === "error" ? "warning" : "neutral"} icon="radio-outline" />}>جزئیات موقعیت و اتصال</SectionTitle>
-      {[
-        ["زمان برداشت", captureTime],
-        ["عرض جغرافیایی", currentFix ? currentFix.latitude.toFixed(8) : "—"],
-        ["طول جغرافیایی", currentFix ? currentFix.longitude.toFixed(8) : "—"],
-        ["وضعیت NTRIP", ntripLabel],
-      ].map(([label, value]) => <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 8 }}>
-        <Text style={[S.mono, { flex: 1, textAlign: "left", writingDirection: "ltr", fontSize: 13 }]}>{value}</Text>
-        <Text style={[S.body, { fontWeight: "700" }]}>{label}</Text>
-      </View>)}
-      <Text style={S.small}>زمان و مختصات از آخرین موقعیت دریافت‌شده در این نشست هستند؛ «جریان دریافت می‌شود» به معنی تزریق RTCM به گیرنده یا RTK Fix نیست.</Text>
-    </Card>
-
-    <Card>
-      <SectionTitle trailing={<Badge label={compass ? (compass.calibration >= 2 ? "حسگر آماده" : "کالیبراسیون ضعیف") : "قطب‌نما"} tone={compass && compass.calibration >= 2 ? "good" : "warning"} icon="compass-outline" />}>قطب‌نمای دستگاه</SectionTitle>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-        <View style={{ width: 94, height: 94, borderRadius: 47, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", backgroundColor: "#F6F8F3" }}>
-          <Text style={{ position: "absolute", top: 5, color: C.red, fontSize: 11, fontWeight: "900" }}>N</Text>
-          <Ionicons name="navigate" size={34} color={C.green} style={{ transform: [{ rotate: `${compass?.degrees ?? 0}deg` }] }} />
-        </View>
-        <View style={{ flex: 1, gap: 5, alignItems: "flex-end" }}>
-          <Text style={[S.mono, { fontSize: 27 }]}>{compass ? `${compass.degrees.toFixed(0)}°` : "—"}</Text>
-          <Text style={S.body}>{compass ? (compass.reference === "true_north" ? "شمال حقیقی" : "شمال مغناطیسی") : "در انتظار حسگر"}</Text>
-          <Text style={S.small}>{compass ? `کالیبراسیون: ${["نامعلوم", "ضعیف", "متوسط", "خوب"][compass.calibration]}` : compassError ?? "پس از دادن مجوز مکان، جهت دستگاه نمایش داده می‌شود."}</Text>
-        </View>
-      </View>
-      <Text style={S.small}>این جهت از heading قطب‌نماست، نه جهت حرکت GPS؛ گوشی را دور از فلز و میدان مغناطیسی نگه دارید.</Text>
-    </Card>
-
-    <Card>
-      <SectionTitle trailing={<Badge label={satelliteState === "listening" ? "Android GNSS" : satelliteState === "unsupported" ? "نیازمند بیلد Android" : satelliteState === "error" ? "داده در دسترس نیست" : satelliteState === "starting" ? "در حال اتصال" : "دریافت زنده را فعال کنید"} tone={satelliteState === "listening" ? "good" : "warning"} icon="radio-outline" />}>ماهواره‌ها و DOP</SectionTitle>
-      <Text style={S.small}>
-        {satelliteState === "unsupported"
-          ? "جزئیات ماهواره در وب یا Expo Go ارائه نمی‌شود؛ این بخش به بیلد Android دارای ماژول GNSS نیاز دارد."
-          : satelliteState === "error"
-            ? "خواندن وضعیت ماهواره ناموفق بود؛ مجوز دقیق مکان، فعال‌بودن GPS و بیلد Android را بررسی کنید."
-            : satelliteState === "listening" && !satelliteEvent
-              ? "درخواست وضعیت GNSS ثبت شد؛ برای دریافت داده، GPS روشن و دید آسمان باز باشد."
-            : satelliteEvent
-              ? `${satelliteEvent.visibleCount} ماهوارهٔ قابل مشاهده · ${satelliteEvent.usedInFixCount} ماهواره استفاده‌شده در fix`
-              : "برای دریافت وضعیت واقعی ماهواره‌ها، مجوز مکان را بدهید و «دریافت زنده» را روشن کنید."}
-      </Text>
-      <View style={{ gap: 8 }}>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <Metric label="HDOP" value={dop ? dop.hdop.toFixed(1) : "—"} />
-          <Metric label="VDOP" value={dop ? dop.vdop.toFixed(1) : "—"} />
-          <Metric label="PDOP" value={dop ? dop.pdop.toFixed(1) : "—"} />
-        </View>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <Metric label="TDOP" value={dop ? dop.tdop.toFixed(1) : "—"} />
-          <Metric label="GDOP" value={dop ? dop.gdop.toFixed(1) : "—"} />
-          <Metric label="استفاده‌شده در محاسبه" value={dop ? String(dop.usedSatelliteCount) : "—"} />
-        </View>
-      </View>
-      <Text style={S.small}>DOP از هندسهٔ ماهواره‌های استفاده‌شده در fix محاسبه می‌شود و شاخص هندسه است، نه دقت برحسب متر. در نبود حداقل چهار ماهوارهٔ مناسب، مقدار نشان داده نمی‌شود.</Text>
-      {satellites.length ? <View style={{ gap: 6 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: C.line, paddingBottom: 5 }}>
-          <Text style={S.small}>استفاده / C/N₀</Text><Text style={[S.small, { fontWeight: "800" }]}>ماهواره</Text>
-        </View>
-        {[...satellites].sort((a, b) => b.cn0DbHz - a.cn0DbHz).map((satellite) => <View key={`${satellite.constellation}-${satellite.svid}`} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: C.line, paddingVertical: 5 }}>
-          <Text style={[S.mono, { fontSize: 12 }]}>{satellite.usedInFix ? "Fix" : "—"} · {satellite.cn0DbHz.toFixed(1)} dB-Hz</Text>
-          <Text style={[S.body, { fontSize: 12 }]}>{satellite.constellation} {satellite.svid} · ارتفاع {satellite.elevationDegrees.toFixed(0)}°</Text>
-        </View>)}
-      </View> : null}
-    </Card>
-
-    {message ? <View style={{ borderRadius: 13, padding: 12, backgroundColor: C.greenPale }}><Text style={S.body}>{message}</Text></View> : null}
-
-    <View style={{ flexDirection: "row", gap: 10 }}>
-      <Metric label="نقاط ثبت‌شده" value={String(points.length)} />
-      <Metric label="هندسه‌ها" value={String(shapes.length)} />
-      <Metric label="NTRIP" value={ntripStatus === "receiving" ? "دریافت" : "قطع"} />
-    </View>
-
-    <Card>
-      <SectionTitle trailing={<Ionicons name="sparkles-outline" size={18} color={C.green} />}>بازبینی کیفیت</SectionTitle>
-      {currentFix ? notices.map((notice, index) => <View key={`${notice.title}-${index}`} style={{ flexDirection: "row", gap: 9, alignItems: "flex-start" }}>
-        <Ionicons name={notice.level === "good" ? "checkmark-circle-outline" : notice.level === "poor" ? "alert-circle-outline" : "warning-outline"} size={18} color={notice.level === "good" ? C.green : notice.level === "poor" ? C.red : C.amber} />
-        <View style={{ flex: 1, gap: 3 }}><Text style={[S.body, { fontWeight: "800" }]}>{notice.title}</Text><Text style={S.small}>{notice.detail}</Text></View>
-      </View>) : <Text style={S.small}>پس از ثبت موقعیت، کنترل محلی دقت گزارش‌شده و تکراری بودن نقطه را نشان می‌دهد. کنترل‌ها توضیح‌پذیرند و مختصات را تغییر نمی‌دهند.</Text>}
-      <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10 }}><Text style={S.small}>این بررسی الگوریتمی ساده است؛ مدل هوش مصنوعی، تصحیح RTK یا تضمین دقت نقشه‌برداری نیست.</Text></View>
-    </Card>
-
-    <Card>
-      <SectionTitle>آخرین برداشت</SectionTitle>
-      {points.some((point) => isUTMDomainValid(point.latitude, point.longitude)) ? <View style={{ gap: 9 }}>{[...points].filter((point) => isUTMDomainValid(point.latitude, point.longitude)).slice(-3).reverse().map((point) => {
-        const coord = toUTM(point.latitude, point.longitude);
-        return <View key={point.id} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10, gap: 4 }}>
-          <View style={S.sectionRow}><Text style={S.mono}>{coord.zone}{coord.band}</Text><Text style={[S.body, { fontWeight: "800" }]}>{point.name}</Text></View>
-          <Text style={S.mono}>{coord.easting.toFixed(2)} E · {coord.northing.toFixed(2)} N</Text>
-        </View>;
-      })}</View> : <Text style={S.small}>هنوز نقطه‌ای ندارید. موقعیت بگیرید یا در «نقاط و خروجی» مختصات دستی وارد کنید.</Text>}
-    </Card>
-
-    <Card style={{ backgroundColor: "#EEF2ED" }}>
-      <View style={S.row}><Ionicons name="information-circle-outline" size={20} color={C.blue} /><Text style={[S.body, { flex: 1 }]}>فهرست ماهواره و DOP از GNSS خود گوشی و فقط در بیلد Android پشتیبانی‌شده می‌آید؛ باندهای هر سیگنال یا RTK Fix گیرندهٔ بیرونی را ثابت نمی‌کند. DOP شاخص هندسه است، نه دقت برحسب متر.</Text></View>
-    </Card>
-  </Page>;
+function MetricBox({label,value,unit}:{label:string;value:string;unit?:string}){return <View style={{flex:1,minWidth:0,backgroundColor:"#f2f6f4",borderRadius:12,padding:9,gap:3}}><Text style={{fontSize:10,color:"#647773",textAlign:"right"}}>{label}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{fontSize:14,fontWeight:"900",color:"#123c43",textAlign:"left"}}>{value}{unit?" "+unit:""}</Text></View>;}
+export default function CaptureScreen(){
+ const router=useRouter(),insets=useSafeAreaInsets();
+ const {points,shapes,currentFix,setCurrentFix,addPoint,removePoint,createShape,updateShape,ready,storageError,ntripStatus,activeProject}=useSurvey();
+ const [mode,setMode]=useState<Mode>("idle"),[draftIds,setDraftIds]=useState<string[]>([]),[watching,setWatching]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[recenter,setRecenter]=useState<{latitude:number;longitude:number}|null>(null);
+ const subscription=useRef<Location.LocationSubscription|null>(null),autoShapeId=useRef<string|null>(null);
+ const [mapCenter]=useState<{latitude:number;longitude:number}|null>(()=>currentFix?{latitude:currentFix.latitude,longitude:currentFix.longitude}:points.length?{latitude:points[points.length-1]!.latitude,longitude:points[points.length-1]!.longitude}:null);
+ const draftPoints=useMemo(()=>draftIds.map(id=>points.find(p=>p.id===id)).filter((p):p is NonNullable<typeof p>=>Boolean(p)),[draftIds,points]);
+ const utm=currentFix&&isUTMDomainValid(currentFix.latitude,currentFix.longitude)?toUTM(currentFix.latitude,currentFix.longitude):null;
+ const draftArea=draftPoints.length>=3?polygonAreaSquareMeters(draftPoints):0,draftPerimeter=draftPoints.length>=2?shapeLength(draftPoints.length>=3?[...draftPoints,draftPoints[0]!]:draftPoints):0;
+ const stopWatch=useCallback(()=>{subscription.current?.remove();subscription.current=null;setWatching(false);},[]);
+ useEffect(()=>()=>subscription.current?.remove(),[]);
+ const applyFix=useCallback((fix:CurrentFix)=>{setCurrentFix(fix);setRecenter({latitude:fix.latitude,longitude:fix.longitude});},[setCurrentFix]);
+ const locate=useCallback(async()=>{setBusy(true);setMessage("");try{const perm=await Location.requestForegroundPermissionsAsync();if(perm.status!=="granted"){setMessage("برای مکان‌یابی، مجوز موقعیت مکانی را فعال کنید.");return null;}const pos=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High});const fix=toFix(pos);if(!isUTMDomainValid(fix.latitude,fix.longitude)){setMessage("موقعیت دریافتی خارج از محدوده معتبر UTM است.");return null;}applyFix(fix);return fix;}catch{setMessage("موقعیت دریافت نشد؛ GPS و مجوز مکان‌یابی را بررسی کنید.");return null;}finally{setBusy(false);}},[applyFix]);
+ const toggleWatch=async()=>{if(watching){stopWatch();return;}setBusy(true);try{const perm=await Location.requestForegroundPermissionsAsync();if(perm.status!=="granted"){setMessage("مجوز مکان‌یابی لازم است.");return;}subscription.current=await Location.watchPositionAsync({accuracy:Location.Accuracy.High,distanceInterval:1,timeInterval:1000},p=>{const f=toFix(p);if(isUTMDomainValid(f.latitude,f.longitude))setCurrentFix(f);});setWatching(true);}catch{setMessage("شروع موقعیت‌یابی زنده ناموفق بود.");}finally{setBusy(false);}};
+ const addDraftPoint=(latitude:number,longitude:number,source:"manual"|"phone"="manual",fix?:CurrentFix)=>{
+  const p=addPoint(fix??{latitude,longitude,altitude:null,accuracy:null,capturedAt:new Date().toISOString()},undefined,source);
+  if(mode==="polygon"){const next=[...draftIds,p.id];setDraftIds(next);if(next.length>=3){const existing=autoShapeId.current?shapes.find(s=>s.id===autoShapeId.current):undefined;if(existing)updateShape(existing.id,next);else{const made=createShape("polygon",next);if(made)autoShapeId.current=made.id;}}}
+  setMessage(mode==="polygon"?"رأس "+p.name+" ثبت شد؛ "+(draftIds.length+1)+" رأس در ترسیم.":"نقطه "+p.name+" ثبت شد.");
+ };
+ const tapMap=(lat:number,lng:number)=>{if(mode!=="idle")addDraftPoint(lat,lng,"manual");};
+ const recordGps=async()=>{const f=await locate();if(!f)return;addDraftPoint(f.latitude,f.longitude,"phone",f);};
+ const begin=(next:Mode)=>{setDraftIds([]);autoShapeId.current=null;setMode(next);setMessage(next==="polygon"?"حالت ترسیم پلیگون فعال شد؛ برای افزودن رأس‌ها روی نقشه بزنید.":next==="point"?"حالت ثبت دستی فعال شد؛ محل نقطه را روی نقشه انتخاب کنید.":"");};
+ const undoVertex=()=>{const id=draftIds[draftIds.length-1];if(!id){setMessage("رأسی برای بازگشت وجود ندارد.");return;}removePoint(id);setDraftIds(ids=>ids.slice(0,-1));setMessage("آخرین رأس از ترسیم حذف شد.");};
+ const finishPolygon=()=>{if(draftIds.length<3){setMessage("برای تکمیل پلیگون حداقل ۳ رأس لازم است.");return;}setMode("idle");setDraftIds([]);autoShapeId.current=null;setMessage("پلیگون ذخیره شد؛ مساحت و محیط در بخش هندسه‌ها قابل مشاهده است.");};
+ const cancelDraft=()=>{Alert.alert("لغو ترسیم","نقاطی که در این ترسیم ثبت کرده‌اید حذف شوند؟",[{text:"ادامه ترسیم",style:"cancel"},{text:"لغو و حذف نقاط",style:"destructive",onPress:()=>{draftIds.forEach(id=>removePoint(id));setDraftIds([]);autoShapeId.current=null;setMode("idle");setMessage("ترسیم لغو شد.");}}]);};
+ const undoLastSaved=()=>{const last=points[points.length-1];if(!last)return;Alert.alert("حذف آخرین نقطه","نقطه "+last.name+" و وابستگی آن به هندسه حذف شود؟",[{text:"انصراف",style:"cancel"},{text:"حذف",style:"destructive",onPress:()=>{removePoint(last.id);setMessage(last.name+" حذف شد.");}}]);};
+ const mapFixLabel=ntripStatus==="receiving"?"GPS گوشی · NTRIP دریافت می‌شود؛ RTK تأیید نشده":"GPS گوشی · RTK تأیید نشده";
+ return <View style={{flex:1,backgroundColor:"#e9efed"}}>
+ <SurveyMap initialCenter={mapCenter} points={points} draftPoints={draftPoints} shapes={shapes} draftIsPolygon={mode==="polygon"} drawMode={mode!=="idle"} onMapTap={tapMap} onLoadError={setMessage} height="100%" recenterPosition={recenter} currentFix={currentFix} fixLabel={mapFixLabel}/>
+ <SafeAreaView pointerEvents="box-none" edges={["top"]} style={{position:"absolute",top:0,left:0,right:0}}><View style={{marginHorizontal:10,marginTop:4,backgroundColor:"rgba(255,255,255,.97)",borderRadius:17,padding:11,borderWidth:1,borderColor:"#dce6e6",flexDirection:"row",alignItems:"center",gap:10,elevation:4}}>
+ <Pressable onPress={()=>router.push("/(tabs)/receiver")} style={{width:40,height:40,borderRadius:12,backgroundColor:"#e4f3f1",alignItems:"center",justifyContent:"center"}}><Ionicons name="radio-outline" size={21} color="#123c43"/></Pressable><View style={{flex:1,alignItems:"flex-end",gap:2}}><Text style={{fontSize:10,color:"#147d78",fontWeight:"900"}}>رَه‌یاب · برداشت میدانی</Text><Text numberOfLines={1} style={{fontSize:15,color:"#123c43",fontWeight:"900"}}>{activeProject.name}</Text></View><View style={{backgroundColor:ntripStatus==="receiving"?"#e4f3f1":"#f2f4f2",paddingHorizontal:9,paddingVertical:7,borderRadius:10}}><Text style={{fontSize:9,fontWeight:"800",color:ntripStatus==="receiving"?"#147d78":"#647773"}}>{ntripStatus==="receiving"?"NTRIP دریافت":"GPS گوشی"}</Text></View>
+ </View></SafeAreaView>
+ <View pointerEvents="box-none" style={{position:"absolute",right:9,top:"25%",gap:7}}><RoundAction icon="locate" label="مکان من" onPress={()=>{void locate().then(f=>{if(f)setRecenter({latitude:f.latitude,longitude:f.longitude});});}} disabled={busy}/><RoundAction icon="add-circle-outline" label="ثبت GPS" onPress={()=>{void recordGps();}} disabled={!ready||busy}/><RoundAction icon="hand-left-outline" label="نقطه دستی" active={mode==="point"} onPress={()=>begin(mode==="point"?"idle":"point")}/><RoundAction icon="shapes-outline" label="پلیگون" active={mode==="polygon"} onPress={()=>begin(mode==="polygon"?"idle":"polygon")}/><RoundAction icon="pulse-outline" label={watching?"توقف زنده":"GPS زنده"} active={watching} onPress={()=>{void toggleWatch();}} disabled={busy}/><RoundAction icon="list-outline" label="نقاط" onPress={()=>router.push("/(tabs)/map")}/></View>
+ <View pointerEvents="box-none" style={{position:"absolute",left:9,right:76,bottom:Math.max(insets.bottom,7)+7}}><View style={{backgroundColor:"rgba(255,255,255,.98)",borderRadius:19,padding:12,gap:9,borderWidth:1,borderColor:"#dce6e6",elevation:7}}>
+ <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><View style={{flexDirection:"row",gap:6,alignItems:"center"}}><Text style={{fontSize:10,color:"#647773"}}>{points.length} نقطه · {shapes.length} هندسه</Text><View style={{width:6,height:6,borderRadius:3,backgroundColor:watching?"#1b9a75":"#a8b6b1"}}/></View><Text style={{fontSize:12,fontWeight:"900",color:"#123c43"}}>{mode==="polygon"?"ترسیم پلیگون":mode==="point"?"ثبت نقطه دستی":"وضعیت برداشت"}</Text></View>
+ {mode==="polygon"?<View style={{backgroundColor:"#fff7e9",borderRadius:12,padding:10,gap:5}}><Text style={{fontSize:12,fontWeight:"900",color:"#9a641b",textAlign:"right"}}>{"مرحله "+(draftIds.length+1)+" · افزودن رأس پلیگون"}</Text><Text style={{fontSize:10,color:"#896d48",textAlign:"right"}}>روی نقشه محل رأس بعدی را لمس کنید. از رأس سوم، سطح بسته و مساحت محاسبه می‌شود.</Text><View style={{flexDirection:"row",gap:6}}><MetricBox label="تعداد رأس" value={String(draftIds.length)}/><MetricBox label="مساحت فعلی" value={draftArea?draftArea.toFixed(2):"—"} unit="m²"/><MetricBox label="محیط تقریبی" value={draftPerimeter?draftPerimeter.toFixed(2):"—"} unit="m"/></View><View style={{flexDirection:"row",gap:7}}><Pressable onPress={undoVertex} disabled={!draftIds.length} style={{flex:1,backgroundColor:"#fff",borderWidth:1,borderColor:"#ead9b9",borderRadius:10,padding:9,alignItems:"center",opacity:draftIds.length?1:.4}}><Text style={{fontSize:11,fontWeight:"800",color:"#8c5c1c"}}>بازگشت یک رأس</Text></Pressable><Pressable onPress={cancelDraft} style={{flex:1,backgroundColor:"#fff",borderWidth:1,borderColor:"#ead9b9",borderRadius:10,padding:9,alignItems:"center"}}><Text style={{fontSize:11,fontWeight:"800",color:"#8c5c1c"}}>لغو ترسیم</Text></Pressable><Pressable onPress={finishPolygon} disabled={draftIds.length<3} style={{flex:1,backgroundColor:"#147d78",borderRadius:10,padding:9,alignItems:"center",opacity:draftIds.length>=3?1:.4}}><Text style={{fontSize:11,fontWeight:"900",color:"#fff"}}>تکمیل پلیگون</Text></Pressable></View></View>:mode==="point"?<View style={{backgroundColor:"#eaf4f2",borderRadius:11,padding:9}}><Text style={{fontSize:11,color:"#126c66",fontWeight:"800",textAlign:"right"}}>حالت ثبت دستی فعال است؛ محل نقطه را روی نقشه لمس کنید.</Text><Pressable onPress={()=>setMode("idle")} style={{marginTop:6,alignSelf:"flex-end"}}><Text style={{fontSize:11,color:"#123c43",fontWeight:"900"}}>خروج از ثبت دستی</Text></Pressable></View>:null}
+ <View style={{flexDirection:"row",gap:7}}><MetricBox label="X · Easting" value={utm?utm.easting.toFixed(3):"—"} unit="m"/><MetricBox label="Y · Northing" value={utm?utm.northing.toFixed(3):"—"} unit="m"/><MetricBox label="Z · ارتفاع GNSS" value={currentFix?.altitude==null?"—":currentFix.altitude.toFixed(2)} unit="m"/></View>
+ <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={{fontSize:9,color:"#647773"}}>{utm?"UTM "+utm.zone+utm.band+" · دقت گزارش‌شده "+(currentFix?.accuracy==null?"—":currentFix.accuracy.toFixed(1)+" m"):"برای نمایش مختصات، مکان‌یابی کنید."}</Text>{busy?<ActivityIndicator color="#147d78"/>:<Pressable onPress={undoLastSaved} disabled={!points.length} style={{paddingHorizontal:9,paddingVertical:6,borderRadius:9,backgroundColor:"#fbeaec",opacity:points.length?1:.4}}><Text style={{fontSize:10,color:"#b84c53",fontWeight:"800"}}>حذف آخرین نقطه</Text></Pressable>}</View>
+ {message||storageError?<Text style={{fontSize:10,color:storageError?"#b84c53":"#147d78",textAlign:"right"}}>{message||storageError}</Text>:null}
+ </View></View></View>;
 }
