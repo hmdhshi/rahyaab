@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import React, { useState, type ReactNode } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export const C = {
@@ -33,6 +33,28 @@ export const S = StyleSheet.create({
   divider: { height: 1, backgroundColor: C.line, width: "100%" },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
 });
+
+
+export function InfoTip({ title, body }: { title: string; body: string }) {
+  const [visible, setVisible] = useState(false);
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={`توضیحات: ${title}`} onPress={() => setVisible(true)} hitSlop={10} style={({ pressed }) => ({ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? C.greenPale : "#EFF4EF", borderWidth: 1, borderColor: "#DCE7DE" })}>
+      <Ionicons name="information" size={16} color={C.green} />
+    </Pressable>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
+      <Pressable onPress={() => setVisible(false)} style={{ flex: 1, backgroundColor: "rgba(12,30,24,.48)", justifyContent: "center", padding: 26 }}>
+        <Pressable onPress={() => undefined} style={{ backgroundColor: C.paper, borderRadius: 24, padding: 20, gap: 12, borderWidth: 1, borderColor: C.line, elevation: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="بستن" onPress={() => setVisible(false)} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: "#F0F4EF", alignItems: "center", justifyContent: "center" }}><Ionicons name="close" size={18} color={C.ink} /></Pressable>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text style={{ color: C.ink, fontSize: 16, fontWeight: "900", writingDirection: "rtl" }}>{title}</Text><Ionicons name="information-circle" size={20} color={C.green} /></View>
+          </View>
+          <Text style={{ color: C.muted, fontSize: 13, lineHeight: 23, textAlign: "right", writingDirection: "rtl" }}>{body}</Text>
+          <Pressable onPress={() => setVisible(false)} style={{ minHeight: 44, borderRadius: 14, backgroundColor: C.greenDeep, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontWeight: "800" }}>متوجه شدم</Text></Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  </>;
+}
 
 export function Page({ title, eyebrow, subtitle, children }: { title: string; eyebrow: string; subtitle?: string; children: ReactNode }) {
   return (
