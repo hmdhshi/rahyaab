@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/fullscreen-survey-workspace
+      - redesign/field-survey-v2
   pull_request:
     branches:
       - main
