@@ -90,6 +90,6 @@ export default function GoogleSurveyMap({ initialCenter, points, draftPoints, sh
     const serialized = JSON.stringify(points).replace(/</g, "\\u003c");
     const draft = JSON.stringify(draftPoints).replace(/</g, "\\u003c");
     const savedShapes = JSON.stringify(shapes).replace(/</g, "\\u003c");
-    webView.current?.injectJavaScript(`window.setSurveyDrawMode&&window.setSurveyDrawMode(${drawMode});window.renderSurvey&&window.renderSurvey(${serialized},${draft},${draftIsPolygon},${savedShapes});true;`);
+    webView.current?.injectJavaScript(`window.setSurveyDrawMode&&window.setSurveyDrawMode(${drawMode});window.renderSurvey&&window.renderSurvey(${serialized},${draft},${draftIsPolygon},${savedShapes});${recenterPosition ? `window.centerSurveyMap&&window.centerSurveyMap(${recenterPosition.latitude},${recenterPosition.longitude});` : ""}true;`);
   }} /></View>;
 }
