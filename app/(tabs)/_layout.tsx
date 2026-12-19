@@ -21,8 +21,8 @@ export default function TabLayout() {
     tabBarButton: HapticTab,
     tabBarActiveTintColor: C.greenDeep,
     tabBarInactiveTintColor: C.muted,
-    tabBarLabelStyle: { fontSize: 9, fontWeight: "800", marginTop: 1 },
-    tabBarStyle: { height: 54 + bottom, paddingTop: 5, paddingBottom: bottom, backgroundColor: C.paper, borderTopColor: C.line, borderTopWidth: 1, elevation: 12, shadowColor: "#123C43", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -3 } },
+    tabBarLabelStyle: { fontSize: 9, fontWeight: "800", marginTop: 0 },
+    tabBarStyle: { height: 51 + bottom, paddingTop: 4, paddingBottom: bottom, backgroundColor: C.paper, borderTopColor: C.line, borderTopWidth: 1, elevation: 12, shadowColor: "#123C43", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -3 } },
   }}>
     {screens.map((screen) => <Tabs.Screen key={screen.name} name={screen.name} options={{ title: screen.title, tabBarLabel: screen.title, tabBarIcon: ({ focused, size }) => <Ionicons name={screen.icon} color={focused ? C.green : C.muted} size={size} /> }} />)}
   </Tabs>;
