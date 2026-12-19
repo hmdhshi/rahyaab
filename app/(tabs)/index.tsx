@@ -20,7 +20,7 @@ function ToolButton({ icon, label, active, onPress, disabled = false }: { icon: 
 }
 export default function CaptureScreen() {
   const router = useRouter();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const { points, shapes, currentFix, setCurrentFix, addPoint, createShape, ready, storageError, ntripStatus } = useSurvey();
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState(false);
@@ -30,7 +30,6 @@ export default function CaptureScreen() {
   const [mapError, setMapError] = useState("");
   const subscription = useRef<Location.LocationSubscription | null>(null);
   const compact = width < 390;
-  const mapHeight = Math.max(300, height);
   const mapCenter = currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude } : points[0] ? { latitude: points[0].latitude, longitude: points[0].longitude } : null;
   const mapPoints = useMemo(() => [...points, ...(currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude) ? [{ id: "__live_fix__", name: "موقعیت فعلی", latitude: currentFix.latitude, longitude: currentFix.longitude }] : [])], [points, currentFix]);
   const draftPoints = useMemo(() => draftIds.map((id) => points.find((point) => point.id === id)).filter((point): point is NonNullable<typeof point> => Boolean(point)), [draftIds, points]);
