@@ -1,4 +1,4 @@
-import React, { useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -64,10 +64,9 @@ export function Page({ title, eyebrow, subtitle, children }: { title: string; ey
           <View style={S.brandMark}><Ionicons name="navigate" size={22} color={C.lime} /></View>
           <View style={{ flex: 1, alignItems: "flex-end", gap: 2 }}>
             <Text style={S.eyebrow}>{eyebrow}</Text>
-            <Text style={S.title}>{title}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text style={S.title}>{title}</Text>{subtitle ? <InfoTip title={`راهنمای ${title}`} body={subtitle} /> : null}</View>
           </View>
         </View>
-        {subtitle ? <Text style={S.subtitle}>{subtitle}</Text> : null}
         {children}
       </ScrollView>
     </SafeAreaView>
