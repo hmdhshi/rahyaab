@@ -76,7 +76,7 @@ export default function GoogleSurveyMap({ initialCenter, points, draftPoints, sh
   useEffect(() => {
     if (Platform.OS === "web" || loadError || !webView.current || !recenterPosition) return;
     webView.current.injectJavaScript("window.centerSurveyMap&&window.centerSurveyMap(" + recenterPosition.latitude + "," + recenterPosition.longitude + ");true;");
-  }, [recenterPosition?.latitude, recenterPosition?.longitude, loadError]);
+  }, [recenterPosition, loadError]);
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
       const message = JSON.parse(event.nativeEvent.data) as { type?: string; latitude?: number; longitude?: number; message?: string };
