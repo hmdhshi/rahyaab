@@ -156,7 +156,7 @@ export default function CaptureScreen() {
         {utm ? <View style={{ flexDirection: "row", gap: 8 }}>
           <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>X · Easting (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 13 : 15, fontWeight: "900", textAlign: "left" }}>{utm.easting.toFixed(4)}</Text></View>
           <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Y · Northing (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 13 : 15, fontWeight: "900", textAlign: "left" }}>{utm.northing.toFixed(4)}</Text></View>
-          <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Z · ارتفاع بیضوی (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 13 : 15, fontWeight: "900", textAlign: "left" }}>{currentFix?.altitude == null ? "—" : currentFix.altitude.toFixed(3)}</Text></View>
+          <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Z · ارتفاع GNSS (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 13 : 15, fontWeight: "900", textAlign: "left" }}>{currentFix?.altitude == null ? "—" : currentFix.altitude.toFixed(3)}</Text></View>
           <View style={{ justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: 10 }}>زون {utm.zone}{utm.band}</Text></View>
         </View> : <Text style={{ color: "#FFFFFF", textAlign: "right", fontSize: 11 }}>برای نمایش مختصات، موقعیت را دریافت کنید.</Text>}
         {busy ? <ActivityIndicator color={C.lime} /> : null}
