@@ -104,13 +104,13 @@ export default function ProjectsScreen() {
       <SectionTitle trailing={<Ionicons name="folder-open-outline" size={19} color={C.lime} />}>پروژهٔ فعال: {activeProject.name}</SectionTitle>
       <View style={S.sectionRow}><Text style={[S.mono, { color: C.lime }]}>{shapes.length} هندسه</Text><Text style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "900", writingDirection: "rtl" }}>{points.length} نقطه</Text></View>
       <Text style={{ color: "#C6D6CE", fontSize: 12, lineHeight: 18, textAlign: "right", writingDirection: "rtl" }}>TXT برای فهرست مختصات · DXF برای واردکردن به CAD · PDF برای گزارش قابل چاپ</Text>
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}><AppButton label="پروژهٔ جدید" icon="add-outline" onPress={() => { setProjectName(""); setShowProjectModal(true); }} /><AppButton label="تغییر نام»" icon="create-outline" variant="secondary" onPress={() => { setProjectName(activeProject.name); setShowProjectModal(true); }} /><AppButton label="پشتیبان / اشتراک" icon="cloud-upload-outline" variant="secondary" onPress={() => { void saveBackup(); }} /><AppButton label="واردکردن پروژه" icon="cloud-download-outline" variant="secondary" onPress={() => { void importBackup(); }} /></View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><AppButton label="پروژهٔ جدید" icon="add-outline" onPress={() => { setProjectName(""); setShowProjectModal(true); }} style={{ flexGrow: 1, flexBasis: "46%" }} /><AppButton label="تغییر نام" icon="create-outline" variant="secondary" onPress={() => { setProjectName(activeProject.name); setShowProjectModal(true); }} style={{ flexGrow: 1, flexBasis: "46%" }} /><AppButton label="پشتیبان / اشتراک" icon="cloud-upload-outline" variant="secondary" onPress={() => { void saveBackup(); }} style={{ flexGrow: 1, flexBasis: "46%" }} /><AppButton label="واردکردن پروژه" icon="cloud-download-outline" variant="secondary" onPress={() => { void importBackup(); }} style={{ flexGrow: 1, flexBasis: "46%" }} /></View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>{projects.map((project) => <AppButton key={project.id} label={`${project.id === activeProject.id ? "✓ " : ""}${project.name}`} variant={project.id === activeProject.id ? "primary" : "secondary"} onPress={() => selectProject(project.id)} />)}</View>
     </Card>
 
     <Card>
       <SectionTitle>ساخت خروجی</SectionTitle>
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <View style={{ flexDirection: "row", gap: 7 }}>
         <View style={{ flex: 1 }}><AppButton label="TXT" icon="document-text-outline" variant="secondary" disabled={busy || !ready} onPress={() => { void runExport("txt"); }} /></View>
         <View style={{ flex: 1 }}><AppButton label="DXF" icon="shapes-outline" variant="secondary" disabled={busy || !ready} onPress={() => { void runExport("dxf"); }} /></View>
         <View style={{ flex: 1 }}><AppButton label="PDF" icon="print-outline" variant="primary" disabled={busy || !ready} onPress={() => { void runPdf(); }} /></View>
