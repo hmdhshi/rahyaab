@@ -7,8 +7,9 @@ import { C } from "@/components/survey-ui";
 
 const screens = [
   { name: "index", title: "برداشت", icon: "scan-outline" as const },
-  { name: "map", title: "نقشه", icon: "map-outline" as const },
-  { name: "projects", title: "نقاط و خروجی", icon: "layers-outline" as const },
+  { name: "map", title: "نقاط و هندسه", icon: "map-outline" as const },
+  { name: "projects", title: "پروژه‌ها", icon: "layers-outline" as const },
+  { name: "tools", title: "وضعیت GNSS", icon: "pulse-outline" as const },
   { name: "receiver", title: "گیرنده", icon: "radio-outline" as const },
 ];
 
