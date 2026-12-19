@@ -28,6 +28,7 @@ type Props = {
   onMapTap: (latitude: number, longitude: number) => void;
   onLoadError: (message: string) => void;
   height?: number | string;
+  recenterPosition?: LatLng | null;
 };
 const DEFAULT_CENTER = { latitude: 35.6892, longitude: 51.389 };
 
@@ -47,6 +48,7 @@ window.renderSurvey=function(points,draft,polygon,shapes){
  var all=[];Object.keys(byId).forEach(function(k){all.push(byId[k])});draftCoords.forEach(function(c){all.push(c)});
  if(all.length>1){map.fitBounds(L.latLngBounds(all).pad(.18),{maxZoom:19});}else if(all.length===1){map.setView(all[0],18);}
 };
+window.centerSurveyMap=function(lat,lng){if(map&&isFinite(lat)&&isFinite(lng))map.setView([lat,lng],18);};
 function init(){if(!window.L){send('error',{message:'نقشهٔ پایه بارگذاری نشد؛ اتصال اینترنت را بررسی کنید.'});return;}map=L.map('map',{zoomControl:true,attributionControl:true}).setView([center.latitude,center.longitude],17);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,attribution:'© OpenStreetMap'}).addTo(map);map.on('click',function(e){if(drawMode)send('tap',{latitude:e.latlng.lat,longitude:e.latlng.lng});});send('ready');}
 window.setSurveyDrawMode=function(value){drawMode=!!value;};
 init();
@@ -54,11 +56,11 @@ init();
 </script></body></html>`;
 }
 
-export default function GoogleSurveyMap({ initialCenter, points, draftPoints, shapes = [], draftIsPolygon, drawMode, onMapTap, onLoadError, height = 310 }: Props) {
+export default function GoogleSurveyMap({ initialCenter, points, draftPoints, shapes = [], draftIsPolygon, drawMode, onMapTap, onLoadError, height = 310, recenterPosition = null }: Props) {
   const webView = useRef<WebView>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const center = useMemo(() => initialCenter && Number.isFinite(initialCenter.latitude) && Number.isFinite(initialCenter.longitude) ? initialCenter : DEFAULT_CENTER, [initialCenter]);
-  const html = useMemo(() => makeHtml(center), [center]);
+  const [html] = useState(() => makeHtml(center));
   const reportError = useCallback((message: string) => { setLoadError(message); onLoadError(message); }, [onLoadError]);
   useEffect(() => {
     if (Platform.OS === "web" || loadError || !webView.current) return;
@@ -71,6 +73,10 @@ export default function GoogleSurveyMap({ initialCenter, points, draftPoints, sh
     if (Platform.OS === "web" || loadError || !webView.current) return;
     webView.current.injectJavaScript(`window.setSurveyDrawMode&&window.setSurveyDrawMode(${drawMode ? "true" : "false"});true;`);
   }, [drawMode, loadError]);
+  useEffect(() => {
+    if (Platform.OS === "web" || loadError || !webView.current || !recenterPosition) return;
+    webView.current.injectJavaScript("window.centerSurveyMap&&window.centerSurveyMap(" + recenterPosition.latitude + "," + recenterPosition.longitude + ");true;");
+  }, [recenterPosition?.latitude, recenterPosition?.longitude, loadError]);
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
       const message = JSON.parse(event.nativeEvent.data) as { type?: string; latitude?: number; longitude?: number; message?: string };
