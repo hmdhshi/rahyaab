@@ -19,7 +19,7 @@ type NativeMapWebViewProps = {
 };
 const NativeMapWebView = WebView as unknown as ComponentType<NativeMapWebViewProps>;
 type LatLng = { latitude: number; longitude: number };
-type MapPoint = Pick<GeoPoint, "id" | "name" | "latitude" | "longitude" | "altitude" | "accuracy" | "source">;
+type MapPoint = Pick<GeoPoint, "id" | "name" | "latitude" | "longitude"> & Partial<Pick<GeoPoint, "altitude" | "accuracy" | "source">>;
 type MapFix = LatLng & { altitude: number | null };
 type Props = {
   initialCenter: LatLng | null;
