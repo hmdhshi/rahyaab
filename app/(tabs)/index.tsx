@@ -80,15 +80,13 @@ export default function CaptureScreen() {
   }, [applyFix]);
 
   const appendPolygonVertex = (pointId: string) => {
-    setDraftIds((ids) => {
-      const next = [...ids, pointId];
-      if (next.length >= 3) {
-        const existing = autoPolygonId.current ? shapes.find((shape) => shape.id === autoPolygonId.current && shape.kind === "polygon") : undefined;
-        if (existing) updateShape(existing.id, next);
-        else { const created = createShape("polygon", next); if (created) autoPolygonId.current = created.id; }
-      }
-      return next;
-    });
+    const next = [...draftIds, pointId];
+    setDraftIds(next);
+    if (next.length >= 3) {
+      const existing = autoPolygonId.current ? shapes.find((shape) => shape.id === autoPolygonId.current && shape.kind === "polygon") : undefined;
+      if (existing) updateShape(existing.id, next);
+      else { const created = createShape("polygon", next); if (created) autoPolygonId.current = created.id; }
+    }
   };
   const recordPoint = async () => {
     if (!ready || busy) return;
@@ -142,7 +140,7 @@ export default function CaptureScreen() {
       <ToolButton icon="locate" label="مکان من" onPress={() => { void captureOnce().then((fix) => { if (fix) setRecenterPosition({ latitude: fix.latitude, longitude: fix.longitude }); }); }} disabled={busy} />
       <ToolButton icon="add-circle" label="ثبت نقطه" onPress={() => { void recordPoint(); }} disabled={!ready || busy} />
       <ToolButton icon="hand-left-outline" label="نقطه دستی" active={mode === "manual"} onPress={() => { setDraftIds([]); setMode((value) => value === "manual" ? "off" : "manual"); }} />
-      <ToolButton icon="shapes-outline" label="پلیگون" active={mode === "polygon"} onPress={() => { setDraftIds([]); setMode((value) => value === "polygon" ? "off" : "polygon"); }} />
+      <ToolButton icon="shapes-outline" label="پلیگون" active={mode === "polygon"} onPress={() => { setDraftIds([]); autoPolygonId.current = null; setMode((value) => value === "polygon" ? "off" : "polygon"); }} />
       {mode !== "off" ? <ToolButton icon="arrow-undo" label="برگشت" onPress={exitCaptureMode} /> : null}
       <ToolButton icon="backspace-outline" label="حذف آخرین" onPress={undoLastPoint} disabled={!points.length} />
       <ToolButton icon="pulse-outline" label={watching ? "توقف زنده" : "برداشت زنده"} active={watching} onPress={() => { void toggleWatch(); }} disabled={busy} />
