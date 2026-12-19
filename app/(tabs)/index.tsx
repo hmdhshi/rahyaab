@@ -21,7 +21,7 @@ function ToolButton({ icon, label, active, onPress, disabled = false }: { icon: 
 export default function CaptureScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { points, shapes, currentFix, setCurrentFix, addPoint, createShape, ready, storageError, ntripStatus } = useSurvey();
+  const { points, shapes, currentFix, setCurrentFix, addPoint, removePoint, createShape, updateShape, ready, storageError, ntripStatus } = useSurvey();
   const [busy, setBusy] = useState(false);
   const [watching, setWatching] = useState(false);
   const [message, setMessage] = useState("");
@@ -31,9 +31,11 @@ export default function CaptureScreen() {
   const [mapCenter, setMapCenter] = useState<{ latitude: number; longitude: number } | null>(() => currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude } : points[0] ? { latitude: points[0].latitude, longitude: points[0].longitude } : null);
   const [recenterPosition, setRecenterPosition] = useState<{ latitude: number; longitude: number } | null>(null);
   const subscription = useRef<Location.LocationSubscription | null>(null);
+  const autoPolygonId = useRef<string | null>(null);
   const hasInitializedMap = useRef(Boolean(mapCenter));
   const compact = width < 390;
   const mapPoints = points;
+  const mapFixLabel = ntripStatus === "receiving" ? "GPS گوشی · جریان NTRIP دریافت می‌شود؛ RTK تأیید نشده" : "GPS گوشی · RTK تأیید نشده";
   const draftPoints = useMemo(() => draftIds.map((id) => points.find((point) => point.id === id)).filter((point): point is NonNullable<typeof point> => Boolean(point)), [draftIds, points]);
   const utm = currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude) ? toUTM(currentFix.latitude, currentFix.longitude) : null;
   const applyFix = useCallback((fix: CurrentFix) => {
@@ -90,12 +92,7 @@ export default function CaptureScreen() {
     if (mode === "polygon") setDraftIds((ids) => [...ids, point.id]);
     setMessage(mode === "polygon" ? `رأس ${point.name} به پیش‌نویس پلیگون افزوده شد.` : `نقطهٔ دستی ${point.name} ثبت شد.`);
   };
-  const savePolygon = () => {
-    const shape = createShape("polygon", draftIds);
-    if (!shape) { setMessage("برای ساخت پلیگون حداقل سه رأس لازم است."); return; }
-    setMessage(`پلیگون ${shape.name} ذخیره شد.`); setDraftIds([]); setMode("off");
-  };
-  const toggleWatch = async () => {
+  const undoLastPoint = () => {\n    const last = points[points.length - 1];\n    if (!last) { setMessage("نقطه‌ای برای بازگشت وجود ندارد."); return; }\n    removePoint(last.id);\n    setDraftIds((ids) => ids.filter((id) => id !== last.id));\n    setMessage(`${last.name} حذف شد و پلیگون به‌روزرسانی شد.`);\n  };\n\n  const exitCaptureMode = () => { setMode("off"); setDraftIds([]); autoPolygonId.current = null; setMessage("از حالت ثبت نقطه خارج شدید."); };\n\n  const toggleWatch = async () => {
     if (watching) { subscription.current?.remove(); subscription.current = null; setWatching(false); return; }
     setBusy(true);
     try {
@@ -111,11 +108,11 @@ export default function CaptureScreen() {
   };
 
   return <View style={{ flex: 1, backgroundColor: "#E8EEE8" }}>
-    <GoogleSurveyMap initialCenter={mapCenter} points={mapPoints} draftPoints={draftPoints} shapes={shapes} draftIsPolygon={true} drawMode={mode !== "off"} onMapTap={mapTap} onLoadError={setMapError} height="100%" recenterPosition={recenterPosition} />
+    <GoogleSurveyMap initialCenter={mapCenter} points={mapPoints} draftPoints={draftPoints.length >= 3 ? [] : draftPoints} shapes={shapes} draftIsPolygon={true} drawMode={mode !== "off"} onMapTap={mapTap} onLoadError={setMapError} height="100%" recenterPosition={recenterPosition} currentFix={currentFix} fixLabel={mapFixLabel} />
     <View pointerEvents="box-none" style={{ position: "absolute", top: 10, left: 12, right: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
       <View style={{ backgroundColor: "rgba(21,56,47,.94)", paddingHorizontal: 13, paddingVertical: 10, borderRadius: 17, gap: 3, borderWidth: 1, borderColor: "rgba(255,255,255,.16)" }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", textAlign: "right" }}>رَه‌یاب · برداشت</Text><InfoTip title="راهنمای صفحه برداشت" body="ابزارهای کنار نقشه برای مکان‌یابی، ثبت نقطه، ثبت دستی و ترسیم پلیگون هستند. برای ساخت پلیگون، حالت پلیگون را فعال کنید، روی نقشه حداقل سه رأس بزنید و سپس ذخیره را انتخاب کنید. مختصات زنده از منبع موقعیت فعلی دستگاه می‌آید." /></View>
-        <Text style={{ color: "#C9D9D0", fontSize: 10, textAlign: "right" }}>{ntripStatus === "receiving" ? "دادهٔ NTRIP دریافت می‌شود · RTK تأیید نشده" : watching ? "موقعیت‌یابی زنده فعال" : "موقعیت‌یابی متوقف"}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", textAlign: "right" }}>رَه‌یاب · برداشت</Text><InfoTip title="راهنمای صفحه برداشت" body="ابزارهای کنار نقشه برای مکان‌یابی، ثبت نقطه، ثبت دستی و ترسیم پلیگون هستند. برای ساخت پلیگون، حالت پلیگون را فعال کنید و رأس‌ها را روی نقشه ثبت کنید؛ از رأس سوم به بعد پلیگون و مساحت/محیط آن خودکار ذخیره و به‌روزرسانی می‌شود. دکمه حذف آخرین، نقطه آخر را برمی‌گرداند. مختصات زنده از منبع موقعیت فعلی دستگاه می‌آید." /></View>
+        <Text style={{ color: "#C9D9D0", fontSize: 10, textAlign: "right" }}>{`${watching ? "موقعیت‌یابی زنده" : "موقعیت‌یابی"} · فیکس: GPS گوشی${ntripStatus === "receiving" ? " · NTRIP در حال دریافت (بدون تأیید RTK)" : ""}`}</Text>
       </View>
       <Pressable onPress={() => router.push("/(tabs)/receiver")} style={{ width: 43, height: 43, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", elevation: 4 }}><Ionicons name="radio-outline" size={21} color={C.greenDeep} /></Pressable>
     </View>
@@ -125,7 +122,7 @@ export default function CaptureScreen() {
       <ToolButton icon="add-circle" label="ثبت نقطه" onPress={() => { void recordPoint(); }} disabled={!ready || busy} />
       <ToolButton icon="hand-left-outline" label="نقطه دستی" active={mode === "manual"} onPress={() => { setDraftIds([]); setMode((value) => value === "manual" ? "off" : "manual"); }} />
       <ToolButton icon="shapes-outline" label="پلیگون" active={mode === "polygon"} onPress={() => { setDraftIds([]); setMode((value) => value === "polygon" ? "off" : "polygon"); }} />
-      {mode === "polygon" ? <ToolButton icon="save-outline" label={`ذخیره ${draftIds.length}`} onPress={savePolygon} disabled={draftIds.length < 3} /> : null}
+      {mode !== "off" ? <ToolButton icon="arrow-undo" label="برگشت" onPress={exitCaptureMode} /> : null}\n      <ToolButton icon="backspace-outline" label="حذف آخرین" onPress={undoLastPoint} disabled={!points.length} />
       <ToolButton icon="pulse-outline" label={watching ? "توقف زنده" : "برداشت زنده"} active={watching} onPress={() => { void toggleWatch(); }} disabled={busy} />
       <ToolButton icon="options-outline" label="ابزارها" onPress={() => router.push("/(tabs)/map")} />
     </View>
