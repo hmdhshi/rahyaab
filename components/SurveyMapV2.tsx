@@ -8,7 +8,7 @@ import { isUTMDomainValid, toUTM } from "@/lib/surveying";
 type LatLng = { latitude: number; longitude: number };
 type MapPoint = Pick<GeoPoint, "id" | "name" | "latitude" | "longitude"> & Partial<Pick<GeoPoint, "altitude" | "accuracy" | "source">>;
 type MapFix = LatLng & { altitude: number | null };
-type Props = { initialCenter: LatLng | null; points: MapPoint[]; draftPoints: MapPoint[]; shapes?: SurveyShape[]; draftIsPolygon: boolean; drawMode: boolean; onMapTap: (latitude: number, longitude: number) => void; onLoadError: (message: string) => void; height?: number | string; recenterPosition?: LatLng | null; currentFix?: MapFix | null; fixLabel?: string };
+type Props = { initialCenter: LatLng | null; points: MapPoint[]; draftPoints: MapPoint[]; shapes?: SurveyShape[]; draftIsPolygon: boolean; drawMode: boolean; onMapTap: (latitude: number, longitude: number) => void; onLoadError: (message: string) => void; height?: number | "100%"; recenterPosition?: LatLng | null; currentFix?: MapFix | null; fixLabel?: string };
 type WebViewProps = { ref?: (instance: WebView | null) => void; originWhitelist: string[]; source: { html: string; baseUrl?: string }; javaScriptEnabled: boolean; domStorageEnabled: boolean; onMessage: (event: WebViewMessageEvent) => void; onError: () => void; onHttpError: () => void; onLoadEnd: () => void; style?: object };
 const NativeMapWebView = WebView as unknown as ComponentType<WebViewProps>;
 const DEFAULT_CENTER = { latitude: 35.6892, longitude: 51.389 };
@@ -36,7 +36,7 @@ function makeHtml(center: LatLng, apiKey: string): string {
  ].join("");
 }
 export default function GoogleSurveyMap({ initialCenter, points, draftPoints, shapes = [], draftIsPolygon, drawMode, onMapTap, onLoadError, height = 320, recenterPosition = null, currentFix = null, fixLabel = "GPS گوشی" }: Props) {
- const webView=useRef<WebView>(null);const [webReady,setWebReady]=useState(false);const [base,setBase]=useState("osm");const [googleStatus,setGoogleStatus]=useState("missing");
+ const webView=useRef<WebView>(null);const [webReady,setWebReady]=useState(false);const [base,setBase]=useState("osm");const [googleStatus,setGoogleStatus]=useState(googleKey?"idle":"missing");
  const center=useMemo(()=>initialCenter&&Number.isFinite(initialCenter.latitude)&&Number.isFinite(initialCenter.longitude)?initialCenter:DEFAULT_CENTER,[initialCenter]);
  const html=useMemo(()=>makeHtml(center,googleKey),[center]);
  const data=useMemo(()=>{const enrich=(p:MapPoint)=>{const u=isUTMDomainValid(p.latitude,p.longitude)?toUTM(p.latitude,p.longitude):null;return {...p,x:u?.easting??null,y:u?.northing??null,z:p.altitude??null};};return {points:points.map(enrich),draft:draftPoints.map(enrich),polygon:draftIsPolygon,shapes,fix:currentFix&&isUTMDomainValid(currentFix.latitude,currentFix.longitude)?currentFix:null,fixLabel};},[points,draftPoints,draftIsPolygon,shapes,currentFix,fixLabel]);
@@ -50,7 +50,7 @@ export default function GoogleSurveyMap({ initialCenter, points, draftPoints, sh
  return <View style={{height,backgroundColor:"#e9efed",overflow:"hidden",borderRadius:16}}>
  <NativeMapWebView ref={(instance)=>{webView.current=instance;}} originWhitelist={["https://*","about:blank"]} source={{html,baseUrl:mapBaseUrl}} javaScriptEnabled domStorageEnabled onMessage={handleMessage} onError={()=>onLoadError("بارگذاری نقشه با خطا روبه‌رو شد؛ اتصال اینترنت را بررسی کنید.")} onHttpError={()=>onLoadError("سرور نقشه پاسخ خطا داد؛ نقشه پایه را بررسی کنید.")} onLoadEnd={()=>{setWebReady(true);webView.current?.injectJavaScript("window.renderSurvey&&window.renderSurvey("+JSON.stringify(data)+");window.setDrawMode&&window.setDrawMode("+(drawMode?"true":"false")+");true;");}} style={{flex:1}}/>
  <View pointerEvents="box-none" style={{position:"absolute",bottom:8,left:8,right:8,flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
- <View style={{backgroundColor:"rgba(255,255,255,.96)",borderRadius:10,paddingHorizontal:8,paddingVertical:5}}><Text style={{color:"#123c43",fontSize:10,fontWeight:"800"}}>{googleStatus==="ready"?"Google Maps آماده":googleStatus==="loading"?"در حال بارگذاری Google…":googleStatus==="error"?"Google ناموفق · OSM فعال":"OSM فعال · کلید Google تنظیم نشده"}</Text></View>
+ <View style={{backgroundColor:"rgba(255,255,255,.96)",borderRadius:10,paddingHorizontal:8,paddingVertical:5}}><Text style={{color:"#123c43",fontSize:10,fontWeight:"800"}}>{googleStatus==="ready"?"Google Maps آماده":googleStatus==="loading"?"در حال بارگذاری Google…":googleStatus==="error"?"Google ناموفق · OSM فعال":googleStatus==="idle"?"Google Maps آماده انتخاب":"OSM فعال · کلید Google تنظیم نشده"}</Text></View>
  <View style={{flexDirection:"row",gap:4}}>{([{key:"osm",label:"نقشه"},{key:"road",label:"Google"},{key:"satellite",label:"ماهواره"},{key:"hybrid",label:"ترکیبی"}] as const).map(item=><Pressable key={item.key} onPress={()=>selectBase(item.key)} style={{backgroundColor:base===item.key?"#123c43":"#fff",paddingHorizontal:8,paddingVertical:6,borderRadius:8,opacity:item.key!=="osm"&&googleStatus==="missing"?0.55:1}}><Text style={{color:base===item.key?"#fff":"#123c43",fontSize:10,fontWeight:"800"}}>{item.label}</Text></Pressable>)}</View>
  </View></View>;
 }
