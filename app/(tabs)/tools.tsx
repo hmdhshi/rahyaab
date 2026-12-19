@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { AppButton, Badge, C, Card, Metric, Page, S, SectionTitle, StorageNotice } from "@/components/survey-ui";
+import { AppButton, Badge, C, Card, InfoTip, Metric, Page, S, SectionTitle, StorageNotice } from "@/components/survey-ui";
 import { useSurvey, type CurrentFix } from "@/components/survey-provider";
 import { isUTMDomainValid, qualityNotices, toUTM } from "@/lib/surveying";
 import { useLiveGnss } from "@/hooks/use-live-gnss";
@@ -136,7 +136,7 @@ export default function CaptureScreen() {
     ? new Date(currentFix.capturedAt).toLocaleString("fa-IR")
     : "—";
 
-  return <Page eyebrow="میز کار میدانی" title="وضعیت GNSS" subtitle="اطلاعات فنی، کیفیت موقعیت و وضعیت ماهواره‌ها.">
+  return <Page eyebrow="میز کار میدانی" title="وضعیت GNSS">
     <StorageNotice message={storageError} />
     <View style={S.cardDark}>
       <View style={S.sectionRow}>
@@ -187,7 +187,7 @@ export default function CaptureScreen() {
         <Text style={[S.mono, { flex: 1, textAlign: "left", writingDirection: "ltr", fontSize: 13 }]}>{value}</Text>
         <Text style={[S.body, { fontWeight: "700" }]}>{label}</Text>
       </View>)}
-      <Text style={S.small}>زمان و مختصات از آخرین موقعیت دریافت‌شده در این نشست هستند؛ «جریان دریافت می‌شود» به معنی تزریق RTCM به گیرنده یا RTK Fix نیست.</Text>
+      <InfoTip title="تفسیر وضعیت اتصال" body="زمان و مختصات از آخرین موقعیت دریافت‌شده در این نشست هستند. عبارت جریان دریافت می‌شود به معنی تزریق RTCM به گیرنده یا RTK Fix نیست؛ برای تأیید RTK باید وضعیت واقعی گیرنده بررسی شود." />
     </Card>
 
     <Card>
@@ -203,7 +203,7 @@ export default function CaptureScreen() {
           <Text style={S.small}>{compass ? `کالیبراسیون: ${["نامعلوم", "ضعیف", "متوسط", "خوب"][compass.calibration]}` : compassError ?? "پس از دادن مجوز مکان، جهت دستگاه نمایش داده می‌شود."}</Text>
         </View>
       </View>
-      <Text style={S.small}>این جهت از heading قطب‌نماست، نه جهت حرکت GPS؛ گوشی را دور از فلز و میدان مغناطیسی نگه دارید.</Text>
+      <InfoTip title="راهنمای قطب‌نما" body="جهت نمایش‌داده‌شده از حسگر قطب‌نماست، نه جهت حرکت GPS. برای کاهش خطا، گوشی را دور از فلز، آهن‌ربا و میدان‌های مغناطیسی نگه دارید و در صورت نیاز حسگر را کالیبره کنید." />
     </Card>
 
     <Card>
@@ -231,7 +231,7 @@ export default function CaptureScreen() {
           <Metric label="استفاده‌شده در محاسبه" value={dop ? String(dop.usedSatelliteCount) : "—"} />
         </View>
       </View>
-      <Text style={S.small}>DOP از هندسهٔ ماهواره‌های استفاده‌شده در fix محاسبه می‌شود و شاخص هندسه است، نه دقت برحسب متر. در نبود حداقل چهار ماهوارهٔ مناسب، مقدار نشان داده نمی‌شود.</Text>
+      <InfoTip title="شاخص‌های DOP" body="DOP کیفیت هندسه ماهواره‌های استفاده‌شده در محاسبه موقعیت را نشان می‌دهد و دقت برحسب متر نیست. مقدار کمتر معمولاً نشان‌دهنده هندسه مناسب‌تر است. در نبود حداقل چهار ماهواره مناسب، مقدار نمایش داده نمی‌شود." />
       {satellites.length ? <View style={{ gap: 6 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: C.line, paddingBottom: 5 }}>
           <Text style={S.small}>استفاده / C/N₀</Text><Text style={[S.small, { fontWeight: "800" }]}>ماهواره</Text>
