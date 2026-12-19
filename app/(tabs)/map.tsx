@@ -82,7 +82,7 @@ export default function MapScreen() {
     <StorageNotice message={storageError} />
     <Card>
       <SectionTitle trailing={<Badge label={captureMode === "polygon" ? `${draftIds.length} رأس در پیش‌نویس` : captureMode === "manual" ? "ثبت دستی فعال" : "ثبت غیرفعال"} tone={captureMode === "off" ? "neutral" : "good"} />}>نقشهٔ تعاملی</SectionTitle>
-      <GoogleSurveyMap initialCenter={mapCenter} points={points} draftPoints={draftPoints} draftIsPolygon={captureMode === "polygon"} drawMode={captureMode !== "off"} onMapTap={mapTap} onLoadError={setMessage} />
+      <GoogleSurveyMap initialCenter={mapCenter} points={points} shapes={shapes} draftPoints={draftPoints} draftIsPolygon={captureMode === "polygon"} drawMode={captureMode !== "off"} onMapTap={mapTap} onLoadError={setMessage} />
       <View style={{ flexDirection: "row", gap: 8 }}>
         <View style={{ flex: 1 }}><AppButton label={captureMode === "manual" ? "پایان ثبت دستی" : "ثبت نقطهٔ دستی"} icon="add-circle-outline" variant={captureMode === "manual" ? "primary" : "secondary"} onPress={() => setCaptureMode((mode) => mode === "manual" ? "off" : "manual")} /></View>
         <View style={{ flex: 1 }}><AppButton label={captureMode === "polygon" ? "پایان رأس‌گیری" : "حالت پلیگون"} icon="shapes-outline" variant={captureMode === "polygon" ? "primary" : "secondary"} onPress={() => { setDraftIds([]); setCaptureMode((mode) => mode === "polygon" ? "off" : "polygon"); }} /></View>
