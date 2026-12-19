@@ -1,170 +1,57 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 import * as Location from "expo-location";
-import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { C, InfoTip } from "@/components/survey-ui";
+import { useRouter } from "expo-router";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSurvey, type CurrentFix } from "@/components/survey-provider";
-import GoogleSurveyMap from "@/components/GoogleSurveyMap";
-import { isUTMDomainValid, toUTM } from "@/lib/surveying";
-
-type CaptureMode = "off" | "manual" | "polygon";
-function fixFromLocation(position: Location.LocationObject): CurrentFix {
-  return { latitude: position.coords.latitude, longitude: position.coords.longitude, altitude: position.coords.altitude, accuracy: position.coords.accuracy, speed: position.coords.speed, capturedAt: new Date(position.timestamp).toISOString() };
+import SurveyMap from "@/components/SurveyMapV2";
+import { isUTMDomainValid, toUTM, polygonAreaSquareMeters, shapeLength } from "@/lib/surveying";
+type Mode = "idle" | "point" | "polygon";
+function toFix(p:Location.LocationObject):CurrentFix{return {latitude:p.coords.latitude,longitude:p.coords.longitude,altitude:p.coords.altitude,accuracy:p.coords.accuracy,speed:p.coords.speed,capturedAt:new Date(p.timestamp).toISOString()};}
+function RoundAction({icon,label,onPress,active=false,disabled=false}:{icon:keyof typeof Ionicons.glyphMap;label:string;onPress:()=>void;active?:boolean;disabled?:boolean}){
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} style={({pressed})=>({minWidth:58,height:54,borderRadius:15,backgroundColor:active?"#123c43":"#fff",borderWidth:1,borderColor:active?"#bdebe0":"#dce6e6",alignItems:"center",justifyContent:"center",gap:3,opacity:disabled?0.4:pressed?0.75:1,elevation:3,shadowColor:"#123c43",shadowOpacity:.12,shadowRadius:6,shadowOffset:{width:0,height:2})}>
+ <Ionicons name={icon} size={20} color={active?"#fff":"#123c43"}/><Text style={{fontSize:9,fontWeight:"800",color:active?"#fff":"#123c43"}}>{label}</Text></Pressable>;
 }
-function ToolButton({ icon, label, active, onPress, disabled = false }: { icon: keyof typeof Ionicons.glyphMap; label: string; active?: boolean; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ width: 49, minHeight: 51, borderRadius: 14, alignItems: "center", justifyContent: "center", gap: 3, backgroundColor: active ? C.greenDeep : "rgba(255,255,255,.97)", borderWidth: 1, borderColor: active ? C.lime : "#E1E9E2", opacity: disabled ? 0.45 : pressed ? 0.76 : 1, elevation: 6, shadowColor: "#17382F", shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } })}>
-    <Ionicons name={icon} size={20} color={active ? "#FFFFFF" : C.greenDeep} />
-    <Text style={{ color: active ? "#FFFFFF" : C.greenDeep, fontSize: 7.5, fontWeight: "900" }}>{label}</Text>
-  </Pressable>;
-}
-export default function CaptureScreen() {
-  const router = useRouter();
-  const { width } = useWindowDimensions();
-  const { points, shapes, currentFix, setCurrentFix, addPoint, removePoint, createShape, updateShape, ready, storageError, ntripStatus } = useSurvey();
-  const [busy, setBusy] = useState(false);
-  const [watching, setWatching] = useState(false);
-  const [message, setMessage] = useState("");
-  const [mode, setMode] = useState<CaptureMode>("off");
-  const [draftIds, setDraftIds] = useState<string[]>([]);
-  const [mapError, setMapError] = useState("");
-  const [mapCenter, setMapCenter] = useState<{ latitude: number; longitude: number } | null>(() => currentFix ? { latitude: currentFix.latitude, longitude: currentFix.longitude } : points[0] ? { latitude: points[0].latitude, longitude: points[0].longitude } : null);
-  const [recenterPosition, setRecenterPosition] = useState<{ latitude: number; longitude: number } | null>(null);
-  const subscription = useRef<Location.LocationSubscription | null>(null);
-  const autoPolygonId = useRef<string | null>(null);
-  const hasInitializedMap = useRef(Boolean(mapCenter));
-  const compact = width < 390;
-  const mapPoints = points;
-  const mapFixLabel = ntripStatus === "receiving" ? "GPS گوشی · جریان NTRIP دریافت می‌شود؛ RTK تأیید نشده" : "GPS گوشی · RTK تأیید نشده";
-  const draftPoints = useMemo(() => draftIds.map((id) => points.find((point) => point.id === id)).filter((point): point is NonNullable<typeof point> => Boolean(point)), [draftIds, points]);
-  const utm = currentFix && isUTMDomainValid(currentFix.latitude, currentFix.longitude) ? toUTM(currentFix.latitude, currentFix.longitude) : null;
-  const applyFix = useCallback((fix: CurrentFix) => {
-    setCurrentFix(fix);
-    if (!hasInitializedMap.current) {
-      hasInitializedMap.current = true;
-      const next = { latitude: fix.latitude, longitude: fix.longitude };
-      setMapCenter(next);
-      setRecenterPosition(next);
-    }
-  }, [setCurrentFix]);
-
-  useEffect(() => () => subscription.current?.remove(), []);
-
-  const startWatch = useCallback(async () => {
-    if (subscription.current) return;
-    try {
-      subscription.current = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 1, timeInterval: 1000 }, (position) => {
-        const fix = fixFromLocation(position);
-        if (isUTMDomainValid(fix.latitude, fix.longitude)) applyFix(fix);
-      });
-      setWatching(true);
-    } catch { setMessage("دریافت خودکار موقعیت شروع نشد؛ از دکمهٔ مکان‌یابی استفاده کنید."); }
-  }, [applyFix]);
-  useEffect(() => {
-    let mounted = true;
-    void Location.getForegroundPermissionsAsync().then((permission) => { if (mounted && permission.status === "granted") void startWatch(); }).catch(() => undefined);
-    return () => { mounted = false; };
-  }, [startWatch]);
-
-  const captureOnce = useCallback(async () => {
-    setBusy(true); setMessage("");
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") { setMessage("برای دریافت موقعیت، مجوز مکان‌یابی هنگام استفاده از برنامه را فعال کنید."); return null; }
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      const fix = fixFromLocation(position);
-      if (!isUTMDomainValid(fix.latitude, fix.longitude)) { setCurrentFix(null); setMessage("موقعیت خارج از محدودهٔ معتبر UTM است."); return null; }
-      applyFix(fix); return fix;
-    } catch { setMessage("موقعیت دریافت نشد؛ GPS و مجوز مکان‌یابی را بررسی کنید."); return null; }
-    finally { setBusy(false); }
-  }, [applyFix]);
-
-  const appendPolygonVertex = (pointId: string) => {
-    const next = [...draftIds, pointId];
-    setDraftIds(next);
-    if (next.length >= 3) {
-      const existing = autoPolygonId.current ? shapes.find((shape) => shape.id === autoPolygonId.current && shape.kind === "polygon") : undefined;
-      if (existing) updateShape(existing.id, next);
-      else { const created = createShape("polygon", next); if (created) autoPolygonId.current = created.id; }
-    }
-  };
-  const recordPoint = async () => {
-    if (!ready || busy) return;
-    const fix = currentFix ?? await captureOnce();
-    if (!fix || !isUTMDomainValid(fix.latitude, fix.longitude)) return;
-    const point = addPoint(fix, undefined, "phone");
-    if (mode === "polygon") appendPolygonVertex(point.id);
-    setMessage(`${point.name} ثبت شد.${mode === "polygon" ? " به پلیگون افزوده شد." : ""}`);
-  };
-  const mapTap = (latitude: number, longitude: number) => {
-    if (mode === "off") return;
-    const point = addPoint({ latitude, longitude, altitude: null, accuracy: null, capturedAt: new Date().toISOString() }, undefined, "manual");
-    if (mode === "polygon") appendPolygonVertex(point.id);
-    setMessage(mode === "polygon" ? `رأس ${point.name} ثبت شد؛ پلیگون خودکار به‌روزرسانی شد.` : `نقطهٔ دستی ${point.name} ثبت شد.`);
-  };
-  const undoLastPoint = () => {
-    const last = points[points.length - 1];
-    if (!last) { setMessage("نقطه‌ای برای بازگشت وجود ندارد."); return; }
-    removePoint(last.id);
-    setDraftIds((ids) => ids.filter((id) => id !== last.id));
-    setMessage(`${last.name} حذف شد و پلیگون به‌روزرسانی شد.`);
-  };
-  const exitCaptureMode = () => { setMode("off"); setDraftIds([]); autoPolygonId.current = null; setMessage("از حالت ثبت نقطه خارج شدید."); };
-
-  const toggleWatch = async () => {
-    if (watching) { subscription.current?.remove(); subscription.current = null; setWatching(false); return; }
-    setBusy(true);
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") { setMessage("مجوز مکان‌یابی لازم است."); return; }
-      subscription.current = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 1, timeInterval: 1200 }, (position) => {
-        const fix = fixFromLocation(position);
-        if (isUTMDomainValid(fix.latitude, fix.longitude)) applyFix(fix);
-      });
-      setWatching(true);
-    } catch { setMessage("شروع برداشت زنده ناموفق بود."); }
-    finally { setBusy(false); }
-  };
-
-  return <View style={{ flex: 1, backgroundColor: "#E8EEE8" }}>
-    <GoogleSurveyMap initialCenter={mapCenter} points={mapPoints} draftPoints={draftPoints.length >= 3 ? [] : draftPoints} shapes={shapes} draftIsPolygon={true} drawMode={mode !== "off"} onMapTap={mapTap} onLoadError={setMapError} height="100%" recenterPosition={recenterPosition} currentFix={currentFix} fixLabel={mapFixLabel} />
-    <View pointerEvents="box-none" style={{ position: "absolute", top: 7, left: 9, right: 9, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-      <View style={{ backgroundColor: "rgba(21,56,47,.94)", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 15, gap: 3, borderWidth: 1, borderColor: "rgba(255,255,255,.16)" }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", textAlign: "right" }}>رَه‌یاب · برداشت</Text><InfoTip title="راهنمای صفحه برداشت" body="ابزارهای کنار نقشه برای مکان‌یابی، ثبت نقطه، ثبت دستی و ترسیم پلیگون هستند. برای ساخت پلیگون، حالت پلیگون را فعال کنید و رأس‌ها را روی نقشه ثبت کنید؛ از رأس سوم به بعد پلیگون و مساحت/محیط آن خودکار ذخیره و به‌روزرسانی می‌شود. دکمه حذف آخرین، نقطه آخر را برمی‌گرداند. مختصات زنده از منبع موقعیت فعلی دستگاه می‌آید." /></View>
-        <Text style={{ color: "#C9D9D0", fontSize: 10, textAlign: "right" }}>{`${watching ? "موقعیت‌یابی زنده" : "موقعیت‌یابی"} · فیکس: GPS گوشی${ntripStatus === "receiving" ? " · NTRIP در حال دریافت (بدون تأیید RTK)" : ""}`}</Text>
-      </View>
-      <Pressable onPress={() => router.push("/(tabs)/receiver")} style={{ width: 43, height: 43, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", elevation: 4 }}><Ionicons name="radio-outline" size={21} color={C.greenDeep} /></Pressable>
-    </View>
-
-    <View pointerEvents="box-none" style={{ position: "absolute", right: 8, top: "24%", gap: 6, alignItems: "center" }}>
-      <ToolButton icon="locate" label="مکان من" onPress={() => { void captureOnce().then((fix) => { if (fix) setRecenterPosition({ latitude: fix.latitude, longitude: fix.longitude }); }); }} disabled={busy} />
-      <ToolButton icon="add-circle" label="ثبت نقطه" onPress={() => { void recordPoint(); }} disabled={!ready || busy} />
-      <ToolButton icon="hand-left-outline" label="نقطه دستی" active={mode === "manual"} onPress={() => { setDraftIds([]); setMode((value) => value === "manual" ? "off" : "manual"); }} />
-      <ToolButton icon="shapes-outline" label="پلیگون" active={mode === "polygon"} onPress={() => { setDraftIds([]); autoPolygonId.current = null; setMode((value) => value === "polygon" ? "off" : "polygon"); }} />
-      {mode !== "off" ? <ToolButton icon="arrow-undo" label="برگشت" onPress={exitCaptureMode} /> : null}
-      <ToolButton icon="backspace-outline" label="حذف آخرین" onPress={undoLastPoint} disabled={!points.length} />
-      <ToolButton icon="pulse-outline" label={watching ? "توقف زنده" : "برداشت زنده"} active={watching} onPress={() => { void toggleWatch(); }} disabled={busy} />
-      <ToolButton icon="options-outline" label="ابزارها" onPress={() => router.push("/(tabs)/map")} />
-    </View>
-
-    <View pointerEvents="box-none" style={{ position: "absolute", left: 10, right: 70, bottom: 9, gap: 5 }}>
-      <View style={{ backgroundColor: "rgba(18,48,40,.96)", borderRadius: 17, padding: 11, gap: 7, borderWidth: 1, borderColor: "rgba(255,255,255,.14)", elevation: 8 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Text style={{ color: "#D5E4DB", fontSize: 10 }}>{points.length} نقطه · {shapes.length} هندسه</Text><InfoTip title="وضعیت پروژه" body="تعداد نقاط و هندسه‌های ذخیره‌شده در پروژه جاری را نشان می‌دهد. رأس‌های پلیگون در حال ترسیم تا زمان ذخیره، پیش‌نویس هستند." /></View>
-          <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "800" }}>{mode === "polygon" ? `رأس‌های پلیگون: ${draftIds.length}` : mode === "manual" ? "روی نقشه بزنید تا نقطه ثبت شود" : "آمادهٔ برداشت"}</Text>
-        </View>
-        {utm ? <View style={{ flexDirection: "row", gap: 8 }}>
-          <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>X · Easting (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 13 : 15, fontWeight: "900", textAlign: "left" }}>{utm.easting.toFixed(4)}</Text></View>
-          <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Y · Northing (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 13 : 15, fontWeight: "900", textAlign: "left" }}>{utm.northing.toFixed(4)}</Text></View>
-          <View style={{ flex: 1 }}><Text style={{ color: "#B9C9C0", fontSize: 9 }}>Z · ارتفاع GNSS (m)</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.lime, fontSize: compact ? 13 : 15, fontWeight: "900", textAlign: "left" }}>{currentFix?.altitude == null ? "—" : currentFix.altitude.toFixed(3)}</Text></View>
-          <View style={{ justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: 10 }}>زون {utm.zone}{utm.band}</Text></View>
-        </View> : <Text style={{ color: "#FFFFFF", textAlign: "right", fontSize: 11 }}>برای نمایش مختصات، موقعیت را دریافت کنید.</Text>}
-        {busy ? <ActivityIndicator color={C.lime} /> : null}
-      </View>
-      {message || storageError || mapError ? <View style={{ backgroundColor: "#FFFFFF", borderRadius: 11, padding: 8 }}><Text style={{ color: C.greenDeep, fontSize: 11, textAlign: "right" }}>{message || storageError || mapError}</Text></View> : null}
-    </View>
-    <View pointerEvents="none" style={{ position: "absolute", top: "16%", left: 13, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,.92)", alignItems: "center", justifyContent: "center" }}>
-      <Text style={{ color: "#B23A32", fontWeight: "900", fontSize: 11 }}>N</Text><Ionicons name="arrow-up" size={18} color={C.greenDeep} />
-    </View>
-  </View>;
+function MetricBox({label,value,unit}:{label:string;value:string;unit?:string}){return <View style={{flex:1,minWidth:0,backgroundColor:"#f2f6f4",borderRadius:12,padding:9,gap:3}}><Text style={{fontSize:10,color:"#647773",textAlign:"right"}}>{label}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{fontSize:14,fontWeight:"900",color:"#123c43",textAlign:"left"}}>{value}{unit?" "+unit:""}</Text></View>;}
+export default function CaptureScreen(){
+ const router=useRouter(),insets=useSafeAreaInsets();
+ const {points,shapes,currentFix,setCurrentFix,addPoint,removePoint,createShape,updateShape,ready,storageError,ntripStatus,activeProject}=useSurvey();
+ const [mode,setMode]=useState<Mode>("idle"),[draftIds,setDraftIds]=useState<string[]>([]),[watching,setWatching]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[recenter,setRecenter]=useState<{latitude:number;longitude:number}|null>(null);
+ const subscription=useRef<Location.LocationSubscription|null>(null),autoShapeId=useRef<string|null>(null);
+ const mapCenter=currentFix?{latitude:currentFix.latitude,longitude:currentFix.longitude}:points.length?{latitude:points[points.length-1]!.latitude,longitude:points[points.length-1]!.longitude}:null;
+ const draftPoints=useMemo(()=>draftIds.map(id=>points.find(p=>p.id===id)).filter((p):p is NonNullable<typeof p>=>Boolean(p)),[draftIds,points]);
+ const utm=currentFix&&isUTMDomainValid(currentFix.latitude,currentFix.longitude)?toUTM(currentFix.latitude,currentFix.longitude):null;
+ const draftArea=draftPoints.length>=3?polygonAreaSquareMeters(draftPoints):0,draftPerimeter=draftPoints.length>=2?shapeLength(draftPoints.length>=3?[...draftPoints,draftPoints[0]!]:draftPoints):0;
+ const stopWatch=useCallback(()=>{subscription.current?.remove();subscription.current=null;setWatching(false);},[]);
+ useEffect(()=>()=>subscription.current?.remove(),[]);
+ const applyFix=useCallback((fix:CurrentFix)=>{setCurrentFix(fix);setRecenter({latitude:fix.latitude,longitude:fix.longitude});},[setCurrentFix]);
+ const locate=useCallback(async()=>{setBusy(true);setMessage("");try{const perm=await Location.requestForegroundPermissionsAsync();if(perm.status!=="granted"){setMessage("برای مکان‌یابی، مجوز موقعیت مکانی را فعال کنید.");return null;}const pos=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High});const fix=toFix(pos);if(!isUTMDomainValid(fix.latitude,fix.longitude)){setMessage("موقعیت دریافتی خارج از محدوده معتبر UTM است.");return null;}applyFix(fix);return fix;}catch{setMessage("موقعیت دریافت نشد؛ GPS و مجوز مکان‌یابی را بررسی کنید.");return null;}finally{setBusy(false);}},[applyFix]);
+ const toggleWatch=async()=>{if(watching){stopWatch();return;}setBusy(true);try{const perm=await Location.requestForegroundPermissionsAsync();if(perm.status!=="granted"){setMessage("مجوز مکان‌یابی لازم است.");return;}subscription.current=await Location.watchPositionAsync({accuracy:Location.Accuracy.High,distanceInterval:1,timeInterval:1000},p=>{const f=toFix(p);if(isUTMDomainValid(f.latitude,f.longitude))setCurrentFix(f);});setWatching(true);}catch{setMessage("شروع موقعیت‌یابی زنده ناموفق بود.");}finally{setBusy(false);}};
+ const addDraftPoint=(latitude:number,longitude:number,source:"manual"|"phone"="manual",fix?:CurrentFix)=>{
+  const p=addPoint(fix??{latitude,longitude,altitude:null,accuracy:null,capturedAt:new Date().toISOString()},undefined,source);
+  if(mode==="polygon"){const next=[...draftIds,p.id];setDraftIds(next);if(next.length>=3){const existing=autoShapeId.current?shapes.find(s=>s.id===autoShapeId.current):undefined;if(existing)updateShape(existing.id,next);else{const made=createShape("polygon",next);if(made)autoShapeId.current=made.id;}}}
+  setMessage(mode==="polygon"?"رأس "+p.name+" ثبت شد؛ "+(draftIds.length+1)+" رأس در ترسیم.":"نقطه "+p.name+" ثبت شد.");
+ };
+ const tapMap=(lat:number,lng:number)=>{if(mode!=="idle")addDraftPoint(lat,lng,"manual");};
+ const recordGps=async()=>{const f=currentFix??await locate();if(!f)return;addDraftPoint(f.latitude,f.longitude,"phone",f);};
+ const begin=(next:Mode)=>{setDraftIds([]);autoShapeId.current=null;setMode(next);setMessage(next==="polygon"?"حالت ترسیم پلیگون فعال شد؛ برای افزودن رأس‌ها روی نقشه بزنید.":next==="point"?"حالت ثبت دستی فعال شد؛ محل نقطه را روی نقشه انتخاب کنید.":"");};
+ const undoVertex=()=>{const id=draftIds[draftIds.length-1];if(!id){setMessage("رأسی برای بازگشت وجود ندارد.");return;}removePoint(id);setDraftIds(ids=>ids.slice(0,-1));setMessage("آخرین رأس از ترسیم حذف شد.");};
+ const finishPolygon=()=>{if(draftIds.length<3){setMessage("برای تکمیل پلیگون حداقل ۳ رأس لازم است.");return;}setMode("idle");setDraftIds([]);autoShapeId.current=null;setMessage("پلیگون ذخیره شد؛ مساحت و محیط در بخش هندسه‌ها قابل مشاهده است.");};
+ const cancelDraft=()=>{Alert.alert("لغو ترسیم","نقاطی که در این ترسیم ثبت کرده‌اید حذف شوند؟",[{text:"ادامه ترسیم",style:"cancel"},{text:"لغو و حذف نقاط",style:"destructive",onPress:()=>{draftIds.forEach(id=>removePoint(id));setDraftIds([]);autoShapeId.current=null;setMode("idle");setMessage("ترسیم لغو شد.");}}]);};
+ const undoLastSaved=()=>{const last=points[points.length-1];if(!last)return;Alert.alert("حذف آخرین نقطه","نقطه "+last.name+" و وابستگی آن به هندسه حذف شود؟",[{text:"انصراف",style:"cancel"},{text:"حذف",style:"destructive",onPress:()=>{removePoint(last.id);setMessage(last.name+" حذف شد.");}}]);};
+ const mapFixLabel=ntripStatus==="receiving"?"GPS گوشی · NTRIP دریافت می‌شود؛ RTK تأیید نشده":"GPS گوشی · RTK تأیید نشده";
+ return <View style={{flex:1,backgroundColor:"#e9efed"}}>
+ <SurveyMap initialCenter={mapCenter} points={points} draftPoints={draftPoints} shapes={shapes} draftIsPolygon={mode==="polygon"} drawMode={mode!=="idle"} onMapTap={tapMap} onLoadError={setMessage} height="100%" recenterPosition={recenter} currentFix={currentFix} fixLabel={mapFixLabel}/>
+ <SafeAreaView pointerEvents="box-none" edges={["top"]} style={{position:"absolute",top:0,left:0,right:0}}><View style={{marginHorizontal:10,marginTop:4,backgroundColor:"rgba(255,255,255,.97)",borderRadius:17,padding:11,borderWidth:1,borderColor:"#dce6e6",flexDirection:"row",alignItems:"center",gap:10,elevation:4}}>
+ <Pressable onPress={()=>router.push("/(tabs)/receiver")} style={{width:40,height:40,borderRadius:12,backgroundColor:"#e4f3f1",alignItems:"center",justifyContent:"center"}}><Ionicons name="radio-outline" size={21} color="#123c43"/></Pressable><View style={{flex:1,alignItems:"flex-end",gap:2}}><Text style={{fontSize:10,color:"#147d78",fontWeight:"900"}}>رَه‌یاب · برداشت میدانی</Text><Text numberOfLines={1} style={{fontSize:15,color:"#123c43",fontWeight:"900"}}>{activeProject.name}</Text></View><View style={{backgroundColor:ntripStatus==="receiving"?"#e4f3f1":"#f2f4f2",paddingHorizontal:9,paddingVertical:7,borderRadius:10}}><Text style={{fontSize:9,fontWeight:"800",color:ntripStatus==="receiving"?"#147d78":"#647773"}}>{ntripStatus==="receiving"?"NTRIP دریافت":"GPS گوشی"}</Text></View>
+ </View></SafeAreaView>
+ <View pointerEvents="box-none" style={{position:"absolute",right:9,top:"25%",gap:7}}><RoundAction icon="locate" label="مکان من" onPress={()=>{void locate().then(f=>{if(f)setRecenter({latitude:f.latitude,longitude:f.longitude});});}} disabled={busy}/><RoundAction icon="add-circle-outline" label="ثبت GPS" onPress={()=>{void recordGps();}} disabled={!ready||busy}/><RoundAction icon="hand-left-outline" label="نقطه دستی" active={mode==="point"} onPress={()=>begin(mode==="point"?"idle":"point")}/><RoundAction icon="shapes-outline" label="پلیگون" active={mode==="polygon"} onPress={()=>begin(mode==="polygon"?"idle":"polygon")}/><RoundAction icon="pulse-outline" label={watching?"توقف زنده":"GPS زنده"} active={watching} onPress={()=>{void toggleWatch();}} disabled={busy}/><RoundAction icon="list-outline" label="نقاط" onPress={()=>router.push("/(tabs)/map")}/></View>
+ <View pointerEvents="box-none" style={{position:"absolute",left:9,right:76,bottom:Math.max(insets.bottom,7)+7}}><View style={{backgroundColor:"rgba(255,255,255,.98)",borderRadius:19,padding:12,gap:9,borderWidth:1,borderColor:"#dce6e6",elevation:7}}>
+ <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><View style={{flexDirection:"row",gap:6,alignItems:"center"}}><Text style={{fontSize:10,color:"#647773"}}>{points.length} نقطه · {shapes.length} هندسه</Text><View style={{width:6,height:6,borderRadius:3,backgroundColor:watching?"#1b9a75":"#a8b6b1"}}/></View><Text style={{fontSize:12,fontWeight:"900",color:"#123c43"}}>{mode==="polygon"?"ترسیم پلیگون":mode==="point"?"ثبت نقطه دستی":"وضعیت برداشت"}</Text></View>
+ {mode==="polygon"?<View style={{backgroundColor:"#fff7e9",borderRadius:12,padding:10,gap:5}}><Text style={{fontSize:12,fontWeight:"900",color:"#9a641b",textAlign:"right"}}>مرحله "+(draftIds.length+1)+" · افزودن رأس پلیگون</Text><Text style={{fontSize:10,color:"#896d48",textAlign:"right"}}>روی نقشه محل رأس بعدی را لمس کنید. از رأس سوم، سطح بسته و مساحت محاسبه می‌شود.</Text><View style={{flexDirection:"row",gap:6}}><MetricBox label="تعداد رأس" value={String(draftIds.length)}/><MetricBox label="مساحت فعلی" value={draftArea?draftArea.toFixed(2):"—"} unit="m²"/><MetricBox label="محیط تقریبی" value={draftPerimeter?draftPerimeter.toFixed(2):"—"} unit="m"/></View><View style={{flexDirection:"row",gap:7}}><Pressable onPress={undoVertex} disabled={!draftIds.length} style={{flex:1,backgroundColor:"#fff",borderWidth:1,borderColor:"#ead9b9",borderRadius:10,padding:9,alignItems:"center",opacity:draftIds.length?1:.4}}><Text style={{fontSize:11,fontWeight:"800",color:"#8c5c1c"}}>بازگشت یک رأس</Text></Pressable><Pressable onPress={cancelDraft} style={{flex:1,backgroundColor:"#fff",borderWidth:1,borderColor:"#ead9b9",borderRadius:10,padding:9,alignItems:"center"}}><Text style={{fontSize:11,fontWeight:"800",color:"#8c5c1c"}}>لغو ترسیم</Text></Pressable><Pressable onPress={finishPolygon} disabled={draftIds.length<3} style={{flex:1,backgroundColor:"#147d78",borderRadius:10,padding:9,alignItems:"center",opacity:draftIds.length>=3?1:.4}}><Text style={{fontSize:11,fontWeight:"900",color:"#fff"}}>تکمیل پلیگون</Text></Pressable></View></View>:mode==="point"?<View style={{backgroundColor:"#eaf4f2",borderRadius:11,padding:9}}><Text style={{fontSize:11,color:"#126c66",fontWeight:"800",textAlign:"right"}}>حالت ثبت دستی فعال است؛ محل نقطه را روی نقشه لمس کنید.</Text><Pressable onPress={()=>setMode("idle")} style={{marginTop:6,alignSelf:"flex-end"}}><Text style={{fontSize:11,color:"#123c43",fontWeight:"900"}}>خروج از ثبت دستی</Text></Pressable></View>:null}
+ <View style={{flexDirection:"row",gap:7}}><MetricBox label="X · Easting" value={utm?utm.easting.toFixed(3):"—"} unit="m"/><MetricBox label="Y · Northing" value={utm?utm.northing.toFixed(3):"—"} unit="m"/><MetricBox label="Z · ارتفاع GNSS" value={currentFix?.altitude==null?"—":currentFix.altitude.toFixed(2)} unit="m"/></View>
+ <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={{fontSize:9,color:"#647773"}}>{utm?"UTM "+utm.zone+utm.band+" · دقت گزارش‌شده "+(currentFix?.accuracy==null?"—":currentFix.accuracy.toFixed(1)+" m"):"برای نمایش مختصات، مکان‌یابی کنید."}</Text>{busy?<ActivityIndicator color="#147d78"/>:<Pressable onPress={undoLastSaved} disabled={!points.length} style={{paddingHorizontal:9,paddingVertical:6,borderRadius:9,backgroundColor:"#fbeaec",opacity:points.length?1:.4}}><Text style={{fontSize:10,color:"#b84c53",fontWeight:"800"}}>حذف آخرین نقطه</Text></Pressable>}</View>
+ {message||storageError?<Text style={{fontSize:10,color:storageError?"#b84c53":"#147d78",textAlign:"right"}}>{message||storageError}</Text>:null}
+ </View></View></View>;
 }
