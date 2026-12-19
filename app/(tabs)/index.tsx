@@ -19,7 +19,7 @@ export default function CaptureScreen(){
  const {points,shapes,currentFix,setCurrentFix,addPoint,removePoint,createShape,updateShape,ready,storageError,ntripStatus,activeProject}=useSurvey();
  const [mode,setMode]=useState<Mode>("idle"),[draftIds,setDraftIds]=useState<string[]>([]),[watching,setWatching]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[recenter,setRecenter]=useState<{latitude:number;longitude:number}|null>(null);
  const subscription=useRef<Location.LocationSubscription|null>(null),autoShapeId=useRef<string|null>(null);
- const mapCenter=useRef(currentFix?{latitude:currentFix.latitude,longitude:currentFix.longitude}:points.length?{latitude:points[points.length-1]!.latitude,longitude:points[points.length-1]!.longitude}:null).current;
+ const [mapCenter]=useState<{latitude:number;longitude:number}|null>(()=>currentFix?{latitude:currentFix.latitude,longitude:currentFix.longitude}:points.length?{latitude:points[points.length-1]!.latitude,longitude:points[points.length-1]!.longitude}:null);
  const draftPoints=useMemo(()=>draftIds.map(id=>points.find(p=>p.id===id)).filter((p):p is NonNullable<typeof p>=>Boolean(p)),[draftIds,points]);
  const utm=currentFix&&isUTMDomainValid(currentFix.latitude,currentFix.longitude)?toUTM(currentFix.latitude,currentFix.longitude):null;
  const draftArea=draftPoints.length>=3?polygonAreaSquareMeters(draftPoints):0,draftPerimeter=draftPoints.length>=2?shapeLength(draftPoints.length>=3?[...draftPoints,draftPoints[0]!]:draftPoints):0;
