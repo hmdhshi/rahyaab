@@ -49,7 +49,7 @@ html,body,#map{height:100%;width:100%;margin:0;padding:0;background:#e9efed;font
 </style></head><body><div id="map"></div><div id="googleMap"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
 (function(){
-var center=${c},apiKey=${k},wantedLayer=${l},map=null,gmap=null,bases={},refLayer=null,active="sat",points=[],shapes=[],draft=[],gOverlays=[],drawMode=false,edges=false,last=null,googleLoading=false,googleReady=false,pendingGoogle=false,googleTimer=null;
+var center=${c},latestCenter={lat:center.latitude,lng:center.longitude},apiKey=${k},wantedLayer=${l},map=null,gmap=null,bases={},refLayer=null,active="sat",points=[],shapes=[],draft=[],gOverlays=[],drawMode=false,edges=false,last=null,googleLoading=false,googleReady=false,pendingGoogle=false,googleTimer=null;
 function send(type,data){try{window.ReactNativeWebView.postMessage(JSON.stringify(Object.assign({type:type},data||{})));}catch(e){}}
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
 function hav(a,b){var r=Math.PI/180,dl=(b.latitude-a.latitude)*r,dn=(b.longitude-a.longitude)*r,x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.latitude*r)*Math.cos(b.latitude*r)*Math.sin(dn/2)*Math.sin(dn/2);return 12742017.6*Math.asin(Math.sqrt(Math.min(1,x)));}
@@ -107,11 +107,12 @@ function loadGoogle(){
   if(googleTimer){clearTimeout(googleTimer);googleTimer=null;}
   googleReady=true;googleLoading=false;
   try{
-   gmap=new google.maps.Map(document.getElementById("googleMap"),{center:{lat:center.latitude,lng:center.longitude},zoom:17,mapTypeId:"hybrid",mapTypeControl:true,streetViewControl:false,fullscreenControl:false,zoomControl:true});
+   gmap=new google.maps.Map(document.getElementById("googleMap"),{center:latestCenter,zoom:17,mapTypeId:"hybrid",mapTypeControl:true,streetViewControl:false,fullscreenControl:false,zoomControl:true});
    gmap.addListener("click",function(e){if(drawMode)send("tap",{latitude:e.latLng.lat(),longitude:e.latLng.lng()});});
   }catch(err){failGoogle("error");return;}
   send("google-ready");
-  if(pendingGoogle){pendingGoogle=false;window.setBase("google");}
+  pendingGoogle=false;
+  window.setBase(wantedLayer);
  };
  var s=document.createElement("script");s.src="https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(apiKey)+"&libraries=places&callback=initMap";s.async=true;s.defer=true;
  s.onerror=function(){failGoogle("error");};
@@ -127,6 +128,7 @@ window.setBase=function(k){
   active="google";document.getElementById("map").style.display="none";document.getElementById("googleMap").style.display="block";
   google.maps.event.trigger(gmap,"resize");if(last)drawGoogle(last);return;
  }
+ pendingGoogle=false;
  document.getElementById("googleMap").style.display="none";document.getElementById("map").style.display="block";
  if(!bases[k])return;
  Object.keys(bases).forEach(function(n){if(map.hasLayer(bases[n]))map.removeLayer(bases[n]);});
@@ -138,7 +140,7 @@ window.setBase=function(k){
 window.setShowEdges=function(v){edges=!!v;if(last)draw(last);};
 window.zoom=function(n){if(active==="google"&&gmap){gmap.setZoom(gmap.getZoom()+n);return;}map.setZoom(map.getZoom()+n);};
 window.setDrawMode=function(v){drawMode=!!v;};
-window.centerMap=function(a,b){if(isFinite(a)&&isFinite(b)){map.setView([a,b],18);if(gmap)gmap.setCenter({lat:a,lng:b});}};
+window.centerMap=function(a,b){if(isFinite(a)&&isFinite(b)){latestCenter={lat:a,lng:b};map.setView([a,b],18);if(gmap)gmap.setCenter(latestCenter);}};
 function init(){if(!window.L){send("error",{message:"کتابخانه نقشه بارگذاری نشد؛ اینترنت را بررسی کنید."});return;}map=L.map("map",{zoomControl:true,attributionControl:true,preferCanvas:true}).setView([center.latitude,center.longitude],17);
  bases.sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,maxNativeZoom:19,attribution:"Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community",updateWhenIdle:true,keepBuffer:3});
  bases.street=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors",updateWhenIdle:true,keepBuffer:3});
@@ -166,5 +168,5 @@ export default function GoogleSurveyMap({ initialCenter, points, draftPoints, sh
  useEffect(()=>{if(recenterPosition)inject("window.centerMap&&window.centerMap("+recenterPosition.latitude+","+recenterPosition.longitude+")");},[recenterPosition,inject]);
  const handleMessage=(event:WebViewMessageEvent)=>{try{const m=JSON.parse(event.nativeEvent.data) as {type?:string;latitude?:number;longitude?:number;message?:string};if(m.type==="tap"&&Number.isFinite(m.latitude)&&Number.isFinite(m.longitude))onMapTap(m.latitude!,m.longitude!);if(m.type==="error")onLoadError(m.message||"بارگذاری نقشه ناموفق بود.");if(m.type==="tile-error")onLoadError("بارگذاری بخشی از نقشه ناموفق بود؛ اتصال اینترنت یا دسترسی سرویس را بررسی کنید.");if(m.type==="google-missing")onLoadError("کلید Google Maps در تنظیمات برنامه ثبت نشده است.");if(m.type==="google-error"||m.type==="google-timeout")onLoadError("Google Maps بارگذاری نشد؛ به لایهٔ ماهواره‌ای جایگزین رفتید. برای Google Maps صورتحساب و Maps JavaScript API را در پروژهٔ Google Cloud بررسی کنید.");if(m.type==="google-failed")onGoogleFailed?.();}catch{onLoadError("پاسخ نقشه قابل خواندن نبود.");}};
  if(Platform.OS==="web")return <View style={{height,backgroundColor:"#e9efed",alignItems:"center",justifyContent:"center",padding:18}}><Ionicons name="map-outline" size={30} color="#123c43"/><Text style={{color:"#123c43",fontWeight:"800",marginTop:8}}>نقشه میدانی در نسخه Android</Text><Text style={{color:"#647773",textAlign:"center",marginTop:5,lineHeight:20}}>برای ثبت موقعیت، ترسیم و انتخاب لایه نقشه از نسخه Android استفاده کنید.</Text></View>;
- return <View style={{height,backgroundColor:"#e9efed",overflow:"hidden"}}><NativeMapWebView ref={(instance)=>{webView.current=instance;}} originWhitelist={["https://*","about:blank"]} source={{html,baseUrl:mapBaseUrl}} javaScriptEnabled domStorageEnabled onMessage={handleMessage} onError={()=>onLoadError("بارگذاری نقشه با خطا روبه‌رو شد؛ اینترنت را بررسی کنید.")} onHttpError={()=>onLoadError("سرور نقشه پاسخ خطا داد؛ اتصال اینترنت را بررسی کنید.")} onLoadEnd={()=>{setWebReady(true);webView.current?.injectJavaScript("window.renderSurvey&&window.renderSurvey("+JSON.stringify(data)+");window.setDrawMode&&window.setDrawMode("+(drawMode?"true":"false")+");window.setBase&&window.setBase("+JSON.stringify(layer)+");window.setShowEdges&&window.setShowEdges("+(showEdges?"true":"false")+");true;");}} style={{flex:1}}/></View>;
+ return <View style={{height,backgroundColor:"#e9efed",overflow:"hidden"}}><NativeMapWebView ref={(instance)=>{webView.current=instance;}} originWhitelist={["https://*","about:blank"]} source={{html,baseUrl:mapBaseUrl}} javaScriptEnabled domStorageEnabled onMessage={handleMessage} onError={()=>onLoadError("بارگذاری نقشه با خطا روبه‌رو شد؛ اینترنت را بررسی کنید.")} onHttpError={()=>onLoadError("سرور نقشه پاسخ خطا داد؛ اتصال اینترنت را بررسی کنید.")} onLoadEnd={()=>{setWebReady(true);const fit=data.fix?"window.centerMap&&window.centerMap("+data.fix.latitude+","+data.fix.longitude+");":"";webView.current?.injectJavaScript("window.renderSurvey&&window.renderSurvey("+JSON.stringify(data)+");window.setDrawMode&&window.setDrawMode("+(drawMode?"true":"false")+");window.setBase&&window.setBase("+JSON.stringify(layer)+");window.setShowEdges&&window.setShowEdges("+(showEdges?"true":"false")+");"+fit+"true;");}} style={{flex:1}}/></View>;
 }

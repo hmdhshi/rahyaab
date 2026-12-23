@@ -81,7 +81,6 @@ export default function CaptureScreen() {
   const draftPerimeter = draftEdges.reduce((a, b) => a + b, 0);
   const lastEdge = draftEdges[draftEdges.length - 1];
   const stopWatch = useCallback(() => { subscription.current?.remove(); subscription.current = null; setWatching(false); }, []);
-  useEffect(() => () => subscription.current?.remove(), []);
   const applyFix = useCallback((fix: CurrentFix) => { setCurrentFix(fix); setRecenter({ latitude: fix.latitude, longitude: fix.longitude }); }, [setCurrentFix]);
   const watchPosition = useCallback(async () => {
     const perm = await Location.requestForegroundPermissionsAsync();
