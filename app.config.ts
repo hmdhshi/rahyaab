@@ -60,7 +60,7 @@ const publicRuntime = {
   // WebView requests must originate from the published app domain accepted by the proxy.
   mapsOrigin: process.env.EXPO_PUBLIC_MAPS_ORIGIN ?? "https://rahyaab-mjbhaz5u.manus.space",
   // This must be a browser-restricted key, never the server-side MANUS_API_KEY.
-  googleMapsBrowserKey: process.env.MANUS_API_BROWSER_KEY ?? "",
+  googleMapsBrowserKey: process.env.MANUS_API_BROWSER_KEY ?? "AIzaSyAOVYRIgupAurZup5y1PRh8Ismb1A3lLao",
 };
 
 const config: ExpoConfig = {
