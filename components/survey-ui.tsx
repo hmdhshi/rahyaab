@@ -4,9 +4,9 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type S
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export const C = {
-  bg: "#F2F6F4", paper: "#FFFFFF", ink: "#142F34", muted: "#687C7D", line: "#DDE7E3",
-  green: "#0D817A", greenDeep: "#103B40", greenPale: "#E5F4F0", lime: "#C9E9D7",
-  amber: "#A66A16", amberPale: "#FBF2E3", red: "#B84C53", redPale: "#FBEAEC", blue: "#397D91",
+  bg: "#0E1410", paper: "#161F1A", ink: "#F2F5F2", muted: "#93A19B", line: "#2C3534",
+  green: "#E08A45", greenDeep: "#1B241F", greenPale: "#2A241C", lime: "#E08A45",
+  amber: "#E08A45", amberPale: "#2A241C", red: "#E06C75", redPale: "#341F22", blue: "#3DA5FF",
 };
 
 export const S = StyleSheet.create({
@@ -17,19 +17,19 @@ export const S = StyleSheet.create({
   eyebrow: { color: C.green, fontSize: 10, fontWeight: "900", letterSpacing: 1.1, textAlign: "right", writingDirection: "rtl" },
   title: { color: C.ink, fontSize: 23, lineHeight: 30, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
   subtitle: { color: C.muted, fontSize: 12, lineHeight: 18, textAlign: "right", writingDirection: "rtl" },
-  card: { backgroundColor: C.paper, borderColor: C.line, borderWidth: 1, borderRadius: 19, padding: 15, gap: 12, shadowColor: "#183D43", shadowOpacity: 0.045, shadowRadius: 12, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
-  cardDark: { backgroundColor: C.greenDeep, borderColor: C.greenDeep, borderWidth: 1, borderRadius: 20, padding: 17, gap: 13 },
+  card: { backgroundColor: C.paper, borderColor: C.line, borderWidth: 1, borderRadius: 19, padding: 15, gap: 12, shadowColor: "#000000", shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  cardDark: { backgroundColor: "#1B241F", borderColor: "#2C3534", borderWidth: 1, borderRadius: 20, padding: 17, gap: 13 },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
   sectionTitle: { color: C.ink, fontSize: 15, fontWeight: "900", textAlign: "right", writingDirection: "rtl" },
   body: { color: C.ink, fontSize: 13, lineHeight: 20, textAlign: "right", writingDirection: "rtl" },
   small: { color: C.muted, fontSize: 12, lineHeight: 18, textAlign: "right", writingDirection: "rtl" },
   mono: { color: C.ink, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"], textAlign: "left", writingDirection: "ltr" },
   button: { minHeight: 47, borderRadius: 14, paddingHorizontal: 14, backgroundColor: C.green, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
-  buttonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14, textAlign: "center", writingDirection: "rtl" },
+  buttonText: { color: "#0E1410", fontWeight: "900", fontSize: 14, textAlign: "center", writingDirection: "rtl" },
   buttonSecondary: { minHeight: 45, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, backgroundColor: C.paper, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 7 },
   buttonSecondaryText: { color: C.ink, fontWeight: "700", fontSize: 13, textAlign: "center", writingDirection: "rtl" },
   pill: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 100, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5 },
-  input: { minHeight: 49, borderWidth: 1, borderColor: C.line, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 10, color: C.ink, fontSize: 15, backgroundColor: C.paper },
+  input: { minHeight: 49, borderWidth: 1, borderColor: C.line, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 10, color: C.ink, fontSize: 15, backgroundColor: "#1B241F" },
   divider: { height: 1, backgroundColor: C.line, width: "100%" },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
 });
@@ -38,14 +38,14 @@ export const S = StyleSheet.create({
 export function InfoTip({ title, body }: { title: string; body: string }) {
   const [visible, setVisible] = useState(false);
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={`توضیحات: ${title}`} onPress={() => setVisible(true)} hitSlop={10} style={({ pressed }) => ({ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? C.greenPale : "#EFF4EF", borderWidth: 1, borderColor: "#DCE7DE" })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`توضیحات: ${title}`} onPress={() => setVisible(true)} hitSlop={10} style={({ pressed }) => ({ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? "#3A2E22" : "#1B241F", borderWidth: 1, borderColor: C.line })}>
       <Ionicons name="information" size={16} color={C.green} />
     </Pressable>
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
       <Pressable onPress={() => setVisible(false)} style={{ flex: 1, backgroundColor: "rgba(12,30,24,.48)", justifyContent: "center", padding: 26 }}>
         <Pressable onPress={() => undefined} style={{ backgroundColor: C.paper, borderRadius: 24, padding: 20, gap: 12, borderWidth: 1, borderColor: C.line, elevation: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="بستن" onPress={() => setVisible(false)} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: "#F0F4EF", alignItems: "center", justifyContent: "center" }}><Ionicons name="close" size={18} color={C.ink} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="بستن" onPress={() => setVisible(false)} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: "#1B241F", alignItems: "center", justifyContent: "center" }}><Ionicons name="close" size={18} color={C.ink} /></Pressable>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text style={{ color: C.ink, fontSize: 16, fontWeight: "900", writingDirection: "rtl" }}>{title}</Text><Ionicons name="information-circle" size={20} color={C.green} /></View>
           </View>
           <Text style={{ color: C.muted, fontSize: 13, lineHeight: 23, textAlign: "right", writingDirection: "rtl" }}>{body}</Text>
@@ -84,7 +84,7 @@ export function SectionTitle({ children, trailing }: { children: ReactNode; trai
   return <View style={S.sectionRow}><Text style={S.sectionTitle}>{children}</Text>{trailing}</View>;
 }
 export function Badge({ label, tone = "neutral", icon }: { label: string; tone?: "good" | "warning" | "bad" | "neutral"; icon?: keyof typeof Ionicons.glyphMap }) {
-  const palette = tone === "good" ? [C.greenPale, C.green] : tone === "warning" ? [C.amberPale, C.amber] : tone === "bad" ? [C.redPale, C.red] : ["#EDF0EB", C.muted];
+  const palette = tone === "good" ? [C.greenPale, C.green] : tone === "warning" ? [C.amberPale, C.amber] : tone === "bad" ? [C.redPale, C.red] : ["#1B241F", C.muted];
   return <View style={[S.pill, { backgroundColor: palette[0] }]}>{icon ? <Ionicons name={icon} size={13} color={palette[1]} /> : null}<Text style={{ color: palette[1], fontSize: 11, fontWeight: "800", writingDirection: "rtl" }}>{label}</Text></View>;
 }
 export function AppButton({ label, onPress, icon, variant = "primary", disabled, style }: { label: string; onPress: () => void; icon?: keyof typeof Ionicons.glyphMap; variant?: "primary" | "secondary"; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
@@ -95,7 +95,7 @@ export function AppButton({ label, onPress, icon, variant = "primary", disabled,
   </Pressable>;
 }
 export function Metric({ label, value, unit, style }: { label: string; value: string; unit?: string; style?: StyleProp<ViewStyle> }) {
-  return <View style={[{ flex: 1, borderRadius: 13, backgroundColor: "#F4F6F1", padding: 10, gap: 4 }, style]}>
+  return <View style={[{ flex: 1, borderRadius: 13, backgroundColor: "#1B241F", padding: 10, gap: 4 }, style]}>
     <Text style={S.small}>{label}</Text>
     <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "flex-end", gap: 4 }}>
       {unit ? <Text style={{ color: C.muted, fontSize: 11 }}>{unit}</Text> : null}
@@ -104,6 +104,6 @@ export function Metric({ label, value, unit, style }: { label: string; value: st
   </View>;
 }
 export function TextField({ label, value, onChangeText, placeholder, keyboardType, secureTextEntry, autoCapitalize = "none", style, maxLength, editable = true }: { label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; keyboardType?: "default" | "numeric" | "decimal-pad" | "url"; secureTextEntry?: boolean; autoCapitalize?: "none" | "sentences" | "words" | "characters"; style?: StyleProp<TextStyle>; maxLength?: number; editable?: boolean }) {
-  return <View style={{ gap: 7 }}><Text style={[S.small, { color: C.ink, fontWeight: "700" }]}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#9AA69F" keyboardType={keyboardType} secureTextEntry={secureTextEntry} autoCapitalize={autoCapitalize} maxLength={maxLength} editable={editable} style={[S.input, style, !editable && { opacity: 0.6 }]} /></View>;
+  return <View style={{ gap: 7 }}><Text style={[S.small, { color: C.ink, fontWeight: "700" }]}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#71837D" keyboardType={keyboardType} secureTextEntry={secureTextEntry} autoCapitalize={autoCapitalize} maxLength={maxLength} editable={editable} style={[S.input, style, !editable && { opacity: 0.6 }]} /></View>;
 }
 export const ltrFieldStyle: TextStyle = { textAlign: "left", writingDirection: "ltr" };

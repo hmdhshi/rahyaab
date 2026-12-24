@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDxf, buildReportHtml, buildTextExport, haversineMeters, isUTMDomainValid, polygonAreaSquareMeters, qualityNotices, shapeLength, toUTM, type GeoPoint } from "../lib/surveying";
+import { buildDxf, buildReportHtml, buildTextExport, haversineMeters, isUTMDomainValid, polygonAreaSquareMeters, qualityNotices, shapeLength, toDms, toUTM, utmConvergenceDegrees, utmScaleFactor, type GeoPoint } from "../lib/surveying";
 import { isStoredSurvey } from "../lib/survey-storage";
 import { buildGgaSentence, buildNtripRequest, decodeSourceTableResponse, parseNtripHandshake, parseNtripMountpoints, validateNtripConfig, type NtripConfig } from "../lib/ntrip-protocol";
 
@@ -36,6 +36,15 @@ describe("WGS84 / UTM projection", () => {
     expect(() => toUTM(85, 20)).toThrow(RangeError);
     expect(isUTMDomainValid(-80, 180)).toBe(true);
     expect(isUTMDomainValid(84.01, 20)).toBe(false);
+  });
+
+  it("computes UTM scale factor, grid convergence and DMS readouts", () => {
+    expect(utmScaleFactor(0, 3)).toBeCloseTo(0.9996, 6);
+    expect(utmConvergenceDegrees(0, 3)).toBeCloseTo(0, 6);
+    expect(utmScaleFactor(34.064357, 49.677858)).toBeCloseTo(0.9997835, 6);
+    expect(utmConvergenceDegrees(34.064357, 49.677858)).toBeCloseTo(-0.7408, 3);
+    expect(toDms(34.064357, "lat")).toBe(`34°03'51.6852"N`);
+    expect(toDms(-49.677858, "lon")).toBe(`49°40'40.2888"W`);
   });
 });
 

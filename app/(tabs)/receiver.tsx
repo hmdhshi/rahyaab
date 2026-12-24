@@ -157,11 +157,11 @@ export default function ReceiverScreen() {
       </View>)}
       <TextField label="نام کاربری" value={form.username} onChangeText={(value) => update("username", value)} placeholder="شناسهٔ سرویس" autoCapitalize="none" style={ltrFieldStyle} editable={!active} />
       <TextField label="گذرواژه" value={form.password} onChangeText={(value) => update("password", value)} placeholder="••••••••" secureTextEntry autoCapitalize="none" style={ltrFieldStyle} editable={!active} />
-      <View style={[S.sectionRow, { backgroundColor: "#F5F6F1", borderRadius: 13, padding: 11 }]}>
+      <View style={[S.sectionRow, { backgroundColor: "#1B241F", borderRadius: 13, padding: 11 }]}>
         <AppButton label={form.useTls ? "TLS امن روشن" : "TCP بدون TLS"} icon={form.useTls ? "lock-closed-outline" : "lock-open-outline"} variant={form.useTls ? "primary" : "secondary"} disabled={active} onPress={() => update("useTls", !form.useTls)} />
         <View style={{ flex: 1 }}><Text style={[S.body, { fontWeight: "800" }]}>رمزنگاری مسیر شبکه</Text><Text style={S.small}>طبق پشتیبانی caster انتخاب کنید؛ معمولاً TLS روی پورت ۴۴۳</Text></View>
       </View>
-      <View style={[S.sectionRow, { backgroundColor: "#F5F6F1", borderRadius: 13, padding: 11 }]}>
+      <View style={[S.sectionRow, { backgroundColor: "#1B241F", borderRadius: 13, padding: 11 }]}>
         <AppButton label={form.sendGga ? "ارسال GGA روشن" : "ارسال GGA خاموش"} icon={form.sendGga ? "navigate" : "navigate-outline"} variant={form.sendGga ? "primary" : "secondary"} disabled={active} onPress={() => update("sendGga", !form.sendGga)} />
         <View style={{ flex: 1 }}><Text style={[S.body, { fontWeight: "800" }]}>ارسال موقعیت GGA</Text><Text style={S.small}>برای VRS/شبکه‌هایی که نیاز دارند؛ هر ۱۰ ثانیه</Text></View>
       </View>
@@ -184,7 +184,7 @@ export default function ReceiverScreen() {
       <SectionTitle trailing={<Ionicons name="pulse-outline" size={18} color={C.green} />}>صورت‌های فلکی و سیگنال‌ها</SectionTitle>
       <Text style={S.small}>فهرست زیر نام منظومه‌های متداول است، نه گزارش سیگنال دریافتی این دستگاه:</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 7 }}>{constellations.map((item) => <Badge key={item} label={item} tone="neutral" />)}</View>
-      <View style={{ backgroundColor: "#F5F6F1", borderRadius: 14, padding: 12, gap: 8 }}>
+      <View style={{ backgroundColor: "#1B241F", borderRadius: 14, padding: 12, gap: 8 }}>
         <View style={S.sectionRow}><Text style={[S.mono, { color: C.amber }]}>—</Text><Text style={S.small}>تعداد ماهواره / C/N₀ / باند</Text></View>
         <View style={S.sectionRow}><Text style={[S.mono, { color: C.amber }]}>—</Text><Text style={S.small}>حالت RTK Fix / Float</Text></View>
         <Text style={[S.small, { color: C.ink }]}>این مقادیر باید از API یا پروتکل گیرندهٔ GNSS خوانده شوند؛ دریافت stream به‌تنهایی آن‌ها را نشان نمی‌دهد.</Text>

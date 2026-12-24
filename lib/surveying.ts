@@ -75,6 +75,42 @@ export function toUTM(latitude: number, longitude: number, forcedZone?: number):
   return { easting, northing, zone, band: BANDS[bandIndex] ?? "X", hemisphere };
 }
 
+/** Point scale factor (k) of the UTM projection at a WGS84 coordinate. */
+export function utmScaleFactor(latitude: number, longitude: number, forcedZone?: number): number {
+  const zone = forcedZone ?? toUTM(latitude, longitude).zone;
+  const lat = (latitude * Math.PI) / 180;
+  const lon = (longitude * Math.PI) / 180;
+  const lon0 = (((zone - 1) * 6 - 180 + 3) * Math.PI) / 180;
+  const sinLat = Math.sin(lat);
+  const cosLat = Math.cos(lat);
+  const tanLat = Math.tan(lat);
+  const c = EP2 * cosLat * cosLat;
+  const t = tanLat * tanLat;
+  const a = cosLat * (lon - lon0);
+  const a2 = a * a;
+  return K0 * (1 + ((1 + c) * a2) / 2 + ((5 - 4 * t + 42 * c + 13 * c * c - 28 * EP2) * a2 * a2) / 24 + ((61 - 148 * t + 16 * t * t) * a2 * a2 * a2) / 720);
+}
+
+/** Grid convergence (gamma) in degrees: angle between true north and UTM grid north. */
+export function utmConvergenceDegrees(latitude: number, longitude: number, forcedZone?: number): number {
+  const zone = forcedZone ?? toUTM(latitude, longitude).zone;
+  const lat = (latitude * Math.PI) / 180;
+  const lon = (longitude * Math.PI) / 180;
+  const lon0 = (((zone - 1) * 6 - 180 + 3) * Math.PI) / 180;
+  return (Math.atan(Math.tan(lon - lon0) * Math.sin(lat)) * 180) / Math.PI;
+}
+
+/** Formats a latitude or longitude as degrees, minutes and seconds. */
+export function toDms(value: number, axis: "lat" | "lon", secondsDecimals = 4): string {
+  const hemisphere = axis === "lat" ? (value >= 0 ? "N" : "S") : (value >= 0 ? "E" : "W");
+  const abs = Math.abs(value);
+  const degrees = Math.floor(abs);
+  const minutesFloat = (abs - degrees) * 60;
+  const minutes = Math.floor(minutesFloat);
+  const seconds = (minutesFloat - minutes) * 60;
+  return `${degrees}°${String(minutes).padStart(2, "0")}'${seconds.toFixed(secondsDecimals).padStart(secondsDecimals + 3, "0")}"${hemisphere}`;
+}
+
 export function haversineMeters(a: GeoPosition, b: GeoPosition): number {
   const rad = (degrees: number) => (degrees * Math.PI) / 180;
   const dLat = rad(b.latitude - a.latitude);

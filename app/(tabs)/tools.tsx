@@ -193,7 +193,7 @@ export default function CaptureScreen() {
     <Card>
       <SectionTitle trailing={<Badge label={compass ? (compass.calibration >= 2 ? "حسگر آماده" : "کالیبراسیون ضعیف") : "قطب‌نما"} tone={compass && compass.calibration >= 2 ? "good" : "warning"} icon="compass-outline" />}>قطب‌نمای دستگاه</SectionTitle>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-        <View style={{ width: 94, height: 94, borderRadius: 47, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", backgroundColor: "#F6F8F3" }}>
+        <View style={{ width: 94, height: 94, borderRadius: 47, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", backgroundColor: "#1B241F" }}>
           <Text style={{ position: "absolute", top: 5, color: C.red, fontSize: 11, fontWeight: "900" }}>N</Text>
           <Ionicons name="navigate" size={34} color={C.green} style={{ transform: [{ rotate: `${compass?.degrees ?? 0}deg` }] }} />
         </View>
@@ -271,7 +271,7 @@ export default function CaptureScreen() {
       })}</View> : <Text style={S.small}>هنوز نقطه‌ای ندارید. موقعیت بگیرید یا در «نقاط و خروجی» مختصات دستی وارد کنید.</Text>}
     </Card>
 
-    <Card style={{ backgroundColor: "#EEF2ED" }}>
+    <Card style={{ backgroundColor: "#1B241F" }}>
       <View style={S.row}><Ionicons name="information-circle-outline" size={20} color={C.blue} /><Text style={[S.body, { flex: 1 }]}>فهرست ماهواره و DOP از GNSS خود گوشی و فقط در بیلد Android پشتیبانی‌شده می‌آید؛ باندهای هر سیگنال یا RTK Fix گیرندهٔ بیرونی را ثابت نمی‌کند. DOP شاخص هندسه است، نه دقت برحسب متر.</Text></View>
     </Card>
   </Page>;
